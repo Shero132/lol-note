@@ -6,6 +6,8 @@ import { allMatches, clearMatches } from './db.js';
 import { importMatches, estimateSeconds } from './importer.js';
 import { initDDragon, champName, champIcon } from './ddragon.js';
 import { initAnalysis, setAnalysisData, renderAnalysis, LANES } from './analysis.js';
+import { initMatchup, setMatchupData, showMatchupPage, openMatchup, flushMatchupSave } from './matchup.js';
+import { exportNotes, importNotes } from './notes.js';
 
 const LANE_NAME = Object.fromEntries(LANES.map((l) => [l.key, l.name]));
 
@@ -16,10 +18,12 @@ let cancelRequested = false;
 // ---------- タブ ----------
 const TAB_KEY = 'lolnote.tab';
 function showTab(name) {
+  flushMatchupSave();
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${name}`));
   // グラフは表示されている幅に合わせて描くので、分析を開いたときに描く
   if (name === 'analysis') renderAnalysis();
+  if (name === 'matchup') showMatchupPage();
   try {
     localStorage.setItem(TAB_KEY, name);
   } catch {}
@@ -146,6 +150,41 @@ $('btn-clear').addEventListener('click', async () => {
   await refreshMatches();
 });
 
+// ---------- ノートのバックアップ ----------
+$('btn-export').addEventListener('click', () => {
+  const blob = new Blob([exportNotes()], { type: 'application/json' });
+  const a = document.createElement('a');
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lolnote-notes-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setMsg('backup-msg', `書き出しました（${a.download}）。ダウンロードフォルダを確認してください`, 'ok');
+});
+
+$('btn-import-notes').addEventListener('click', () => $('file-notes').click());
+$('file-notes').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const r = importNotes(await file.text());
+    setMsg('backup-msg', `読み込みました：新しいノート ${r.added}件、更新したノート ${r.updated}件（同じノートは、新しく書いたほうを残しました）`, 'ok');
+    setMatchupData(await allMatches());
+  } catch (err) {
+    setMsg('backup-msg', err.message, 'err');
+  }
+});
+
+// 分析の「対面ごとの成績」から、その相手のノートを開く
+document.addEventListener('open-matchup', (e) => {
+  showTab('matchup');
+  openMatchup(e.detail.opp, e.detail.mine);
+});
+
 // ---------- 試合一覧 ----------
 function frameDiff(m, metric, minute) {
   const f = m.frames?.[metric];
@@ -190,6 +229,7 @@ async function refreshMatches() {
   $('match-empty').hidden = list.length > 0;
   setAnalysisData(list);
   if ($('page-analysis').classList.contains('active')) renderAnalysis();
+  setMatchupData(list);
 
   $('summary').innerHTML = list.length
     ? [
@@ -233,6 +273,7 @@ async function start() {
     tab = localStorage.getItem(TAB_KEY) || (settings.workerUrl ? 'matches' : 'settings');
   } catch {}
   initAnalysis();
+  initMatchup();
   await initDDragon();
   await refreshMatches();
   showTab(tab);

@@ -478,6 +478,16 @@ function renderOpponents(list) {
     if (s.n >= 3 && s.rate < 0.45) badge.innerHTML = '<span class="badge bad">苦手</span>';
     else if (s.n >= 3 && s.rate >= 0.6) badge.innerHTML = '<span class="badge good">得意</span>';
     tr.appendChild(badge);
+    // 行をクリックすると、その相手のマッチアップノートを開く
+    tr.className = 'clickable';
+    tr.tabIndex = 0;
+    tr.title = `${champName(s.key)}のノートを開く`;
+    const open = () =>
+      document.dispatchEvent(new CustomEvent('open-matchup', { detail: { opp: s.key, mine: filter.champ || undefined } }));
+    tr.addEventListener('click', open);
+    tr.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') open();
+    });
     body.appendChild(tr);
   }
   $('n-opps').textContent = stats.length ? '' : 'データがありません';

@@ -126,7 +126,7 @@
               <button class="seg" data-sort="gold">ゴールド差が悪い順</button>
             </div>
           </div>
-          <p class="note">「苦手」「得意」は3試合以上の相手だけにつけています。</p>
+          <p class="note">「苦手」「得意」は3試合以上の相手だけにつけています。行をクリックすると、その相手のマッチアップノートが開きます。</p>
           <div class="table-wrap">
             <table class="matches">
               <thead><tr><th>相手</th><th>試合</th><th>勝率</th><th>10分CS差</th><th>15分ゴールド差</th><th>対面を倒した<br><span class="muted">回/試合</span></th><th>対面に倒された<br><span class="muted">回/試合</span></th><th></th></tr></thead>
@@ -168,11 +168,96 @@
       <p class="empty" id="match-empty">まだ試合がありません。「設定・取り込み」から取り込んでください。</p>
     </section>
 
-    <!-- マッチアップ（あとの段階で作る） -->
+    <!-- マッチアップノート＋試合前クイック確認 -->
     <section class="page" id="page-matchup">
-      <div class="placeholder">
-        <h2>マッチアップノート</h2>
-        <p>相手チャンピオンごとの難易度・注意するスキル・ルーン/アイテム・メモと、相手のスキル説明・CDを、あとの段階でここに作ります。</p>
+      <div class="card mu-search">
+        <input id="mu-q" type="search" placeholder="相手のチャンピオンを入力（ひらがなOK・Enterで開く）" autocomplete="off" aria-label="相手のチャンピオンを検索">
+        <p class="note" id="mu-q-hint" hidden>見つかりません</p>
+        <div class="champ-row" id="mu-results" hidden></div>
+        <div class="mu-shortcuts">
+          <div>
+            <h4>よく当たる相手</h4>
+            <div class="champ-row" id="mu-frequent"></div>
+            <p class="note" id="mu-frequent-empty">試合を取り込むと、よく対面する相手がここに出ます。</p>
+          </div>
+          <div>
+            <h4>ノートがある相手</h4>
+            <div class="champ-row" id="mu-noted"></div>
+            <p class="note" id="mu-noted-empty">まだノートはありません。</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="mu-detail" hidden>
+        <div class="card mu-head">
+          <img id="mu-icon" alt="">
+          <div class="mu-head-text">
+            <h2 id="mu-name"></h2>
+            <div class="muted" id="mu-title"></div>
+          </div>
+          <div class="mu-mine-wrap">
+            <span class="muted">自分</span>
+            <div class="segs mine-segs" id="mu-mine" role="group" aria-label="自分のチャンピオン"></div>
+            <select id="mu-mine-other" aria-label="ほかの自分のチャンピオン"></select>
+          </div>
+        </div>
+
+        <div class="mu-grid">
+          <div class="mu-left">
+            <!-- 試合前クイック確認 -->
+            <div class="card quick">
+              <div class="quick-top">
+                <div>
+                  <div class="label">難易度</div>
+                  <div class="stars" id="mu-diff"></div>
+                  <div class="muted small" id="mu-diff-label"></div>
+                </div>
+                <div class="quick-skills-wrap">
+                  <div class="label">注意するスキル</div>
+                  <div class="quick-skills" id="mu-quick-skills"></div>
+                </div>
+              </div>
+              <label class="next-label">次に意識すること
+                <textarea id="mu-next" rows="2" class="big" placeholder="例：レベル2先行されたら下がる／Eの後は殴り合わない"></textarea>
+              </label>
+              <p class="common-next" id="mu-common-next" hidden><span class="muted">共通のメモ：</span><span id="mu-common-next-text"></span></p>
+              <div class="label">この相手との成績（取り込んだ試合から）</div>
+              <div id="mu-record"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>ノート <span class="muted small" id="mu-whose"></span></h3>
+                <span class="muted small" id="mu-saved"></span>
+              </div>
+              <label>序盤の方針
+                <textarea id="mu-plan" rows="3" placeholder="例：レベル1は押さない。レベル3からオールイン"></textarea>
+              </label>
+              <label>気をつけること
+                <textarea id="mu-watch" rows="3" placeholder="例：Qの後は離れる。6レベル以降は体力半分で戦わない"></textarea>
+              </label>
+              <div class="row2">
+                <label>ルーン
+                  <input id="mu-runes" type="text" placeholder="例：征服者 / 不屈">
+                </label>
+                <label>アイテム
+                  <input id="mu-items" type="text" placeholder="例：ドラン盾スタート → 足は鋼">
+                </label>
+              </div>
+              <label>自由メモ
+                <textarea id="mu-memo" rows="4"></textarea>
+              </label>
+              <p class="note" id="mu-patch"></p>
+            </div>
+          </div>
+
+          <div class="card mu-right">
+            <h3>相手のスキル</h3>
+            <p class="note">説明をクリックすると全文が出ます。「☆ 注意」を押すと、左の「注意するスキル」に出ます。<span id="mu-skills-msg"></span></p>
+            <div id="mu-skills"></div>
+            <div class="tips" id="mu-tips"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -231,6 +316,17 @@
           <hr>
           <p class="muted" id="stored-count"></p>
           <button class="danger small" id="btn-clear">取り込んだ試合をすべて消す</button>
+        </div>
+
+        <div class="card">
+          <h2>ノートのバックアップ</h2>
+          <p class="muted">マッチアップノートは、このPCのこのブラウザの中にだけ保存されています。ブラウザのデータを消すと一緒に消えるので、ときどきファイルに書き出しておくと安心です。別のPCに移すときも、書き出したファイルを読み込めば移せます。</p>
+          <div class="buttons">
+            <button id="btn-export">ファイルに書き出す</button>
+            <button id="btn-import-notes">ファイルから読み込む</button>
+            <input type="file" id="file-notes" accept=".json,application/json" hidden>
+          </div>
+          <p class="msg" id="backup-msg"></p>
         </div>
       </div>
     </section>
