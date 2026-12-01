@@ -1,0 +1,9 @@
+# 秘密の値（APIキー・合言葉）を入れたファイルは GitHub に載せない
+.dev.vars
+.env
+*.secret
+node_modules/
+
+# 個人的なメモ（面接の目的など）は公開しない
+CLAUDE.md
+検討メモ.md
