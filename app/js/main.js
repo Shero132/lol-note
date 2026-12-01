@@ -279,6 +279,9 @@ async function refreshMatches() {
 
 // ---------- 起動 ----------
 async function start() {
+  // 画面の下の版番号（公開するときに自動で入る。自分のPCで開いたときは「開発版」）
+  const v = $('app-version').dataset.v;
+  $('app-version').textContent = v.startsWith('__') ? '開発版（このPC）' : v;
   fillSettingsForm();
   let tab = 'matches';
   try {

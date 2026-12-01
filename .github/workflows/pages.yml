@@ -23,6 +23,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # ブラウザが古いファイルを使い続けないように、公開のたびにファイルの読み込み先に版番号をつける
+      # （例：from './ddragon.js' → from './ddragon.js?v=abc1234'）。画面の下にも版番号を出す。
+      - name: 版番号をつける
+        run: |
+          V="${GITHUB_SHA::7}"
+          D="$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')"
+          sed -i -E "s#(from '\./[A-Za-z0-9_-]+\.js)'#\1?v=${V}'#g" app/js/*.js
+          sed -i -E "s#src=\"js/main\.js\"#src=\"js/main.js?v=${V}\"#; s#href=\"style\.css\"#href=\"style.css?v=${V}\"#; s#__APP_VERSION__#${D} (${V})#" app/index.html
+          grep -c "?v=${V}" app/js/main.js app/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

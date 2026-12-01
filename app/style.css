@@ -459,3 +459,5 @@ dialog.editor::backdrop { background: rgba(0, 0, 0, 0.6); }
 .core-cands .rs-icon, .core-cands .rs-icon img { border-radius: 5px; }
 .item-sum-row { align-items: flex-start; }
 .item-sum-title { padding-top: 6px; }
+
+.app-version { margin-bottom: 6px; font-variant-numeric: tabular-nums; }
