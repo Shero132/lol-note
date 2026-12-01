@@ -195,8 +195,9 @@ function cleanRunePage(p) {
 }
 function cleanItemBlocks(b) {
   if (!Array.isArray(b)) return null;
-  return b.slice(0, 12).map((x) => ({
+  return b.slice(0, 16).map((x) => ({
     title: typeof x?.title === 'string' ? x.title.slice(0, 40) : '枠',
     items: (Array.isArray(x?.items) ? x.items : []).map(String).filter((id) => /^\d{1,7}$/.test(id)).slice(0, 30),
+    ...(x?.kind === 'core' ? { kind: 'core' } : {}), // 1コア・2コア…の枠
   }));
 }

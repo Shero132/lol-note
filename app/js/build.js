@@ -1,7 +1,7 @@
 // ルーンとアイテムを、ゲーム内のようにアイコンで組み立てる画面（ダイアログ）と、組んだものの表示
 //
 // ルーンの形：{ primary, keystone, primaryRunes: [1段目, 2段目, 3段目], secondary, secondaryRunes: [2つ], shards: [攻撃, フレックス, 防御] }
-// アイテムの形：[{ title: 'スタート', items: ['1054', '2003'] }, ...]
+// アイテムの形：[{ title: 'スタート', items: ['1054', '2003'] }, { title: '1コア', kind: 'core', items: [候補…] }, ...]
 
 import { loadRunes, loadItems, SHARD_ROWS, shardInfo, ITEM_CATEGORIES, normalizeText } from './ddragon.js';
 import { showTip, hideTip } from './charts.js';
@@ -41,7 +41,9 @@ function iconImg(src, size, cls = '') {
 export const EMPTY_RUNES = { primary: null, keystone: null, primaryRunes: [null, null, null], secondary: null, secondaryRunes: [], shards: [null, null, null] };
 export const DEFAULT_BLOCKS = () => [
   { title: 'スタート', items: [] },
-  { title: 'コア', items: [] },
+  { title: '1コア', kind: 'core', items: [] },
+  { title: '2コア', kind: 'core', items: [] },
+  { title: '3コア', kind: 'core', items: [] },
   { title: '状況に応じて', items: [] },
 ];
 
@@ -277,6 +279,8 @@ export async function renderRuneSummary(box, page, { compact = false } = {}) {
 
 // =====================================================================
 // アイテムを組む
+// - ふつうの枠（スタート・状況に応じて など）：名前を自由に変えられる
+// - コアの枠（1コア・2コア・3コア…）：順番つき。1つの枠に「候補」を複数入れられる（左ほど優先）
 // =====================================================================
 let itemState = null;
 let itemOnSave = null;
@@ -285,13 +289,39 @@ let activeBlock = 0;
 let itemCat = 'all';
 let dragData = null;
 
+const isCore = (b) => b?.kind === 'core';
+
+// コアの番号を振り直す（1コア、2コア…）
+function renumberCores(blocks) {
+  let n = 0;
+  for (const b of blocks) if (isCore(b)) b.title = `${++n}コア`;
+  return blocks;
+}
+
+// 前の版の形（「コア」という1つの枠に順番に並べていた）を、1コア・2コア…に分けて引き継ぐ
+export function normalizeBlocks(blocks) {
+  if (!Array.isArray(blocks) || !blocks.length) return DEFAULT_BLOCKS();
+  const out = structuredClone(blocks).map((b) => ({ title: b.title || '枠', items: [...(b.items || [])], ...(isCore(b) ? { kind: 'core' } : {}) }));
+  if (!out.some(isCore)) {
+    const i = out.findIndex((b) => b.title.trim() === 'コア');
+    if (i >= 0) {
+      const old = out[i].items;
+      const cores = (old.length ? old : [null, null, null]).map((id) => ({ title: '', kind: 'core', items: id ? [id] : [] }));
+      out.splice(i, 1, ...cores);
+    }
+  }
+  return renumberCores(out);
+}
+
 function ensureItemDialog() {
   if ($('item-dialog')) return;
   const dlg = h('dialog', { id: 'item-dialog', class: 'editor wide' },
     h('div', { class: 'editor-head' }, h('h3', { text: 'アイテムを組む' }), h('span', { id: 'id-for', class: 'muted' })),
-    h('p', { class: 'note', text: '枠を選んでから、下の一覧のアイテムを押すと追加されます。枠の中のアイテムは、押すと外れ、ドラッグで並べ替えられます。枠の名前も変えられます。' }),
+    h('p', { class: 'note', text: '枠を選んでから、下の一覧のアイテムを押すと追加されます。枠の中のアイテムは、押すと外れ、ドラッグで並べ替え・別の枠へ移動できます。コアの枠には候補を複数入れられます（左ほど優先）。' }),
     h('div', { id: 'id-blocks', class: 'blocks' }),
-    h('button', { id: 'id-add-block', type: 'button', class: 'small-btn', text: '＋ 枠を追加' }),
+    h('div', { class: 'add-row' },
+      h('button', { id: 'id-add-core', type: 'button', class: 'small-btn', text: '＋ コアを追加' }),
+      h('button', { id: 'id-add-block', type: 'button', class: 'small-btn', text: '＋ 枠を追加' })),
     h('div', { class: 'catalog' },
       h('div', { class: 'catalog-head' },
         h('input', { id: 'id-q', type: 'search', placeholder: '検索（ひらがな・あだ名OK）', autocomplete: 'off', 'aria-label': 'アイテムを検索' }),
@@ -306,8 +336,8 @@ function ensureItemDialog() {
   document.body.appendChild(dlg);
   $('id-cancel').addEventListener('click', () => dlg.close());
   $('id-save').addEventListener('click', () => {
-    // 名前が空の枠は「枠」にしておく
-    const out = itemState.map((b) => ({ title: b.title.trim() || '枠', items: [...b.items] }));
+    // 名前が空のふつうの枠は「枠」にしておく
+    const out = renumberCores(itemState.map((b) => ({ title: b.title.trim() || '枠', items: [...b.items], ...(isCore(b) ? { kind: 'core' } : {}) })));
     itemOnSave?.(out);
     dlg.close();
   });
@@ -317,12 +347,21 @@ function ensureItemDialog() {
   });
   $('id-prev').addEventListener('click', () => {
     if (!itemPrev) return;
-    itemState = structuredClone(itemPrev);
+    itemState = normalizeBlocks(itemPrev);
     activeBlock = 0;
     drawBlocks();
   });
+  $('id-add-core').addEventListener('click', () => {
+    // 最後のコアのすぐ後ろに足す（コアがなければ最初のふつうの枠の後ろ）
+    let at = itemState.map(isCore).lastIndexOf(true) + 1;
+    if (at === 0) at = Math.min(1, itemState.length);
+    itemState.splice(at, 0, { title: '', kind: 'core', items: [] });
+    renumberCores(itemState);
+    activeBlock = at;
+    drawBlocks();
+  });
   $('id-add-block').addEventListener('click', () => {
-    itemState.push({ title: `枠${itemState.length + 1}`, items: [] });
+    itemState.push({ title: `枠${itemState.filter((b) => !isCore(b)).length + 1}`, items: [] });
     activeBlock = itemState.length - 1;
     drawBlocks();
   });
@@ -342,7 +381,7 @@ function ensureItemDialog() {
 
 export async function openItemEditor({ blocks, forText, previous, onSave }) {
   ensureItemDialog();
-  itemState = hasItems(blocks) || (Array.isArray(blocks) && blocks.length) ? structuredClone(blocks) : DEFAULT_BLOCKS();
+  itemState = normalizeBlocks(blocks);
   itemOnSave = onSave;
   itemPrev = previous || null;
   activeBlock = 0;
@@ -368,87 +407,118 @@ async function drawBlocks() {
   const I = await loadItems();
   const box = $('id-blocks');
   box.replaceChildren();
+  let coreRow = null; // 続いているコアの枠は、横に並べる
   itemState.forEach((block, bi) => {
+    const card = drawBlock(I, block, bi);
+    if (isCore(block)) {
+      if (!coreRow) {
+        coreRow = h('div', { class: 'core-row' }, h('div', { class: 'core-row-label', text: 'コア（順番）' }));
+        box.appendChild(coreRow);
+      } else {
+        coreRow.appendChild(h('span', { class: 'core-arrow', text: '→' }));
+      }
+      coreRow.appendChild(card);
+    } else {
+      coreRow = null;
+      box.appendChild(card);
+    }
+  });
+}
+
+function drawBlock(I, block, bi) {
+  const core = isCore(block);
+  const head = h('div', { class: 'block-head' });
+  if (core) {
+    head.appendChild(h('span', { class: 'core-title', text: block.title }));
+  } else {
     const title = h('input', { class: 'block-title', type: 'text', value: block.title, 'aria-label': '枠の名前' });
     title.addEventListener('input', () => (block.title = title.value));
     title.addEventListener('focus', () => setActive(bi));
-    const del = h('button', { type: 'button', class: 'block-del', title: 'この枠を消す', 'aria-label': `${block.title}の枠を消す`, text: '✕' });
-    del.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (block.items.length && !confirm(`「${block.title}」の枠を消しますか？（中のアイテムも外れます）`)) return;
-      itemState.splice(bi, 1);
-      if (!itemState.length) itemState.push({ title: '枠1', items: [] });
-      activeBlock = Math.min(activeBlock, itemState.length - 1);
-      drawBlocks();
-    });
-    const zone = h('div', { class: 'block-items' });
-    block.items.forEach((id, ii) => {
-      const it = I.item(id);
-      const el = h('button', { type: 'button', class: 'bi', draggable: 'true', 'aria-label': `${it?.name || id}（押すと外れます）` },
-        it ? iconImg(it.icon, 40) : h('span', { class: 'bi-missing', text: '?' }));
-      withTip(el, it ? it.name : '今のパッチにないアイテム', it ? [...itemTipRows(it), { label: '押すと外れます', wrap: true }] : []);
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        block.items.splice(ii, 1);
-        hideTip();
-        drawBlocks();
-      });
-      el.addEventListener('dragstart', (e) => {
-        dragData = { from: 'block', bi, ii };
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', id);
-        hideTip();
-      });
-      zone.appendChild(el);
-    });
-    if (!block.items.length) zone.appendChild(h('span', { class: 'block-hint', text: bi === activeBlock ? '下の一覧からアイテムを押して追加' : '空の枠' }));
-    zone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      zone.classList.add('drop');
-    });
-    zone.addEventListener('dragleave', () => zone.classList.remove('drop'));
-    zone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      zone.classList.remove('drop');
-      if (!dragData) return;
-      // 落とした位置（どのアイコンの左か右か）に入れる
-      const icons = [...zone.querySelectorAll('.bi')];
-      let at = icons.length;
-      for (let i = 0; i < icons.length; i++) {
-        const r = icons[i].getBoundingClientRect();
-        if (e.clientY < r.bottom && e.clientX < r.left + r.width / 2) {
-          at = i;
-          break;
-        }
-      }
-      let id;
-      if (dragData.from === 'block') {
-        const src = itemState[dragData.bi];
-        id = src.items[dragData.ii];
-        src.items.splice(dragData.ii, 1);
-        if (dragData.bi === bi && dragData.ii < at) at--;
-      } else {
-        id = dragData.id;
-      }
-      block.items.splice(at, 0, id);
-      dragData = null;
-      activeBlock = bi;
-      drawBlocks();
-    });
-    const card = h('div', { class: 'block' + (bi === activeBlock ? ' active' : '') },
-      h('div', { class: 'block-head' }, title, del), zone);
-    card.addEventListener('click', () => setActive(bi));
-    box.appendChild(card);
+    head.appendChild(title);
+  }
+  const del = h('button', { type: 'button', class: 'block-del', title: 'この枠を消す', 'aria-label': `${block.title}の枠を消す`, text: '✕' });
+  del.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (block.items.length && !confirm(`「${block.title}」の枠を消しますか？（中のアイテムも外れます）`)) return;
+    itemState.splice(bi, 1);
+    if (!itemState.length) itemState.push({ title: '枠1', items: [] });
+    renumberCores(itemState);
+    activeBlock = Math.min(activeBlock, itemState.length - 1);
+    drawBlocks();
   });
+  head.appendChild(del);
+
+  const zone = h('div', { class: 'block-items' });
+  block.items.forEach((id, ii) => {
+    const it = I.item(id);
+    const el = h('button', { type: 'button', class: 'bi', draggable: 'true', 'aria-label': `${it?.name || id}（押すと外れます）` },
+      it ? iconImg(it.icon, 40) : h('span', { class: 'bi-missing', text: '?' }));
+    const extra = core && block.items.length > 1 ? [{ label: `候補 ${ii + 1}番目（左ほど優先）`, wrap: true }] : [];
+    withTip(el, it ? it.name : '今のパッチにないアイテム', it ? [...itemTipRows(it), ...extra, { label: '押すと外れます', wrap: true }] : []);
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      block.items.splice(ii, 1);
+      hideTip();
+      drawBlocks();
+    });
+    el.addEventListener('dragstart', (e) => {
+      dragData = { from: 'block', bi, ii };
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', id);
+      hideTip();
+    });
+    zone.appendChild(el);
+  });
+  if (!block.items.length) {
+    const hint = bi === activeBlock ? (core ? '一覧から候補を追加' : '下の一覧からアイテムを押して追加') : '空の枠';
+    zone.appendChild(h('span', { class: 'block-hint', text: hint }));
+  }
+  zone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    zone.classList.add('drop');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drop'));
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.classList.remove('drop');
+    if (!dragData) return;
+    // 落とした位置（どのアイコンの左か右か）に入れる
+    const icons = [...zone.querySelectorAll('.bi')];
+    let at = icons.length;
+    for (let i = 0; i < icons.length; i++) {
+      const r = icons[i].getBoundingClientRect();
+      if (e.clientY < r.bottom && e.clientX < r.left + r.width / 2) {
+        at = i;
+        break;
+      }
+    }
+    let id;
+    if (dragData.from === 'block') {
+      const src = itemState[dragData.bi];
+      id = src.items[dragData.ii];
+      src.items.splice(dragData.ii, 1);
+      if (dragData.bi === bi && dragData.ii < at) at--;
+    } else {
+      id = dragData.id;
+    }
+    block.items.splice(at, 0, id);
+    dragData = null;
+    activeBlock = bi;
+    drawBlocks();
+  });
+  const card = h('div', { class: 'block' + (core ? ' core' : '') + (bi === activeBlock ? ' active' : ''), 'data-bi': String(bi) }, head, zone);
+  card.addEventListener('click', () => setActive(bi));
+  return card;
 }
 
 function setActive(bi) {
   if (activeBlock === bi) return;
   activeBlock = bi;
-  document.querySelectorAll('#id-blocks .block').forEach((b, i) => b.classList.toggle('active', i === bi));
-  document.querySelectorAll('#id-blocks .block-hint').forEach((el) => {
-    const idx = [...document.querySelectorAll('#id-blocks .block')].indexOf(el.closest('.block'));
-    el.textContent = idx === bi ? '下の一覧からアイテムを押して追加' : '空の枠';
+  document.querySelectorAll('#id-blocks .block').forEach((b) => {
+    const i = Number(b.dataset.bi);
+    b.classList.toggle('active', i === bi);
+    const hint = b.querySelector('.block-hint');
+    if (hint) hint.textContent = i === bi ? (b.classList.contains('core') ? '一覧から候補を追加' : '下の一覧からアイテムを押して追加') : '空の枠';
   });
 }
 
@@ -483,7 +553,8 @@ async function drawCatalog() {
 }
 
 // 組んだアイテムの表示
-export async function renderItemSummary(box, blocks, { only } = {}) {
+// compact: クイック確認用（最初のふつうの枠＝スタートと、コアだけ）
+export async function renderItemSummary(box, blocks, { compact = false } = {}) {
   box.replaceChildren();
   if (!hasItems(blocks)) {
     box.appendChild(h('span', { class: 'muted small', text: 'まだ組んでいません' }));
@@ -497,17 +568,36 @@ export async function renderItemSummary(box, blocks, { only } = {}) {
     return;
   }
   box.replaceChildren();
-  const list = only ? blocks.filter((b) => b.items.length).slice(0, only) : blocks.filter((b) => b.items.length);
+  const list = normalizeBlocks(blocks);
+  const size = compact ? 26 : 30;
+  const icon = (id, cands) => {
+    const it = I.item(id);
+    const el = h('span', { class: 'rs-icon', tabindex: '0' }, it ? iconImg(it.icon, size) : h('span', { class: 'bi-missing small', text: '?' }));
+    withTip(el, it ? it.name : '今のパッチにないアイテム', it ? [...itemTipRows(it), ...(cands > 1 ? [{ label: '候補のうち、左ほど優先', wrap: true }] : [])] : []);
+    return el;
+  };
+  let firstNormalShown = false;
+  let coreFlow = null;
   for (const b of list) {
-    const row = h('div', { class: 'item-sum-row' }, h('span', { class: 'item-sum-title', text: b.title }));
-    const icons = h('div', { class: 'item-sum-icons' });
-    for (const id of b.items) {
-      const it = I.item(id);
-      const el = h('span', { class: 'rs-icon', tabindex: '0' }, it ? iconImg(it.icon, 30) : h('span', { class: 'bi-missing small', text: '?' }));
-      withTip(el, it ? it.name : '今のパッチにないアイテム', it ? itemTipRows(it) : []);
-      icons.appendChild(el);
+    if (isCore(b)) {
+      if (!b.items.length) continue;
+      if (!coreFlow) {
+        coreFlow = h('div', { class: 'core-flow' });
+        box.appendChild(h('div', { class: 'item-sum-row' }, h('span', { class: 'item-sum-title', text: 'コア' }), coreFlow));
+      } else {
+        coreFlow.appendChild(h('span', { class: 'core-arrow', text: '→' }));
+      }
+      const cands = h('div', { class: 'core-cands' });
+      for (const id of b.items) cands.appendChild(icon(id, b.items.length));
+      coreFlow.appendChild(h('div', { class: 'core-slot' }, h('div', { class: 'core-label', text: b.title }), cands));
+      continue;
     }
-    row.appendChild(icons);
-    box.appendChild(row);
+    coreFlow = null;
+    if (!b.items.length) continue;
+    if (compact && firstNormalShown) continue;
+    firstNormalShown = true;
+    const icons = h('div', { class: 'item-sum-icons' });
+    for (const id of b.items) icons.appendChild(icon(id, 1));
+    box.appendChild(h('div', { class: 'item-sum-row' }, h('span', { class: 'item-sum-title', text: b.title }), icons));
   }
 }

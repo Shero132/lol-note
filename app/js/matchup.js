@@ -298,7 +298,7 @@ function renderBuild(n) {
   $('mu-quick-runes-label').textContent = rr ? `ルーン（${rr.name}）` : 'ルーン';
   $('mu-quick-items-label').textContent = ri ? `アイテム（${ri.name}）` : 'アイテム';
   renderRuneSummary($('mu-quick-runes'), rr?.value, { compact: true });
-  renderItemSummary($('mu-quick-items'), ri?.value, { only: 2 });
+  renderItemSummary($('mu-quick-items'), ri?.value, { compact: true });
 }
 
 // 「どのセットを使うか」のボタン

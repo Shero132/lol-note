@@ -441,3 +441,21 @@ dialog.editor::backdrop { background: rgba(0, 0, 0, 0.6); }
 .build-head { gap: 10px; flex-wrap: wrap; }
 .build-box .note { margin: 0 0 6px; }
 .build-hint { background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; }
+
+/* ---------- コア（順番つき・候補） ---------- */
+.add-row { display: flex; gap: 8px; }
+.core-row { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; background: rgba(63, 182, 168, 0.05); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.core-row-label { width: 100%; font-size: 12px; color: var(--muted); padding: 0 4px 2px; }
+.core-row .block.core { flex: 1 1 150px; min-width: 150px; max-width: 240px; }
+.core-row .core-arrow { align-self: center; color: var(--muted); font-size: 18px; }
+.core-title { font-weight: 700; font-size: 13px; padding: 3px 4px; }
+.block.core .block-items { min-height: 44px; }
+
+.core-flow { display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap; }
+.core-slot { display: flex; flex-direction: column; gap: 2px; }
+.core-label { font-size: 10px; color: var(--muted); }
+.core-cands { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; }
+.core-flow .core-arrow { color: var(--muted); padding-bottom: 8px; }
+.core-cands .rs-icon, .core-cands .rs-icon img { border-radius: 5px; }
+.item-sum-row { align-items: flex-start; }
+.item-sum-title { padding-top: 6px; }
