@@ -3,6 +3,19 @@
 
 const KEY = 'lolnote.settings';
 
+// 取り込む試合の種類（Riot の「キューID」でまとめる）
+// ARAM やアリーナはレーンがないので対象にしない
+export const QUEUE_GROUPS = {
+  solo: { name: 'ソロランク', ids: [420] },
+  flex: { name: 'フレックス', ids: [440] },
+  normal: { name: 'ノーマル', ids: [400, 430, 480, 490] }, // ドラフト・ブラインド・スイフトプレイ・クイックプレイ
+};
+
+export function queueGroupOf(queueId) {
+  for (const [key, g] of Object.entries(QUEUE_GROUPS)) if (g.ids.includes(queueId)) return key;
+  return null;
+}
+
 const DEFAULTS = {
   workerUrl: '',
   password: '',
@@ -10,15 +23,21 @@ const DEFAULTS = {
   tagLine: '',
   puuid: '', // Riot ID から調べたプレイヤーの固定ID
   puuidFor: '', // どの Riot ID で調べた puuid か（Riot ID を変えたら調べ直す）
-  scope: 'solo', // solo: ソロランクだけ / ranked: ランク戦全部
+  queues: { solo: true, flex: false, normal: false },
 };
 
 export function loadSettings() {
+  let saved = {};
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    saved = JSON.parse(localStorage.getItem(KEY) || '{}');
   } catch {
-    return { ...DEFAULTS };
+    saved = {};
   }
+  const s = { ...DEFAULTS, ...saved };
+  // 前の版の設定（scope: 'solo' / 'ranked'）を新しい形に直す
+  if (!saved.queues) s.queues = { solo: true, flex: saved.scope === 'ranked', normal: false };
+  delete s.scope;
+  return s;
 }
 
 export function saveSettings(patch) {

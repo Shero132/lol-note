@@ -236,3 +236,10 @@ table.mini td { color: var(--text); }
 .badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid; }
 .badge.bad { color: var(--c-bad); border-color: rgba(235, 98, 99, 0.5); }
 .badge.good { color: var(--c-good); border-color: rgba(51, 140, 237, 0.5); }
+
+/* 設定：取り込む試合の種類 */
+fieldset.checks { border: none; padding: 0; margin: 0 0 12px; }
+fieldset.checks legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 6px; }
+fieldset.checks label { display: inline-flex; align-items: center; gap: 6px; margin: 0 18px 6px 0; color: var(--text); font-size: 14px; cursor: pointer; }
+fieldset.checks input { width: auto; margin: 0; accent-color: var(--accent); }
+fieldset.checks .note { margin: 2px 0 0; }

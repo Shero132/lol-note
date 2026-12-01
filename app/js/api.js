@@ -74,8 +74,7 @@ export function createApi(settings, { onWait } = {}) {
 
   return {
     account: (gameName, tagLine) => get('/account', { gameName, tagLine }),
-    matchIds: (puuid, start, count, scope) =>
-      get('/match-ids', { puuid, start, count, ...(scope === 'ranked' ? { type: 'ranked' } : { queue: 420 }) }),
+    matchIds: (puuid, start, count, queue) => get('/match-ids', { puuid, start, count, queue }),
     match: (id) => get('/match', { id }),
     timeline: (id) => get('/timeline', { id }),
   };

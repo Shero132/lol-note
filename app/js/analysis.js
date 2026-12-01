@@ -3,6 +3,7 @@
 
 import { columnChart, lineChart, barList, mapChart, COLORS } from './charts.js';
 import { champName, champIcon, mapImage } from './ddragon.js';
+import { QUEUE_GROUPS, queueGroupOf } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const FILTER_KEY = 'lolnote.analysis';
@@ -24,9 +25,9 @@ let oppSort = 'games';
 
 function loadFilter() {
   try {
-    return { lane: 'TOP', champ: '', last: 'all', ...JSON.parse(localStorage.getItem(FILTER_KEY) || '{}') };
+    return { lane: 'TOP', champ: '', last: 'all', queue: 'all', ...JSON.parse(localStorage.getItem(FILTER_KEY) || '{}') };
   } catch {
-    return { lane: 'TOP', champ: '', last: 'all' };
+    return { lane: 'TOP', champ: '', last: 'all', queue: 'all' };
   }
 }
 function saveFilter() {
@@ -80,8 +81,19 @@ function laneOf(m) {
   return m.position || 'UNKNOWN';
 }
 
+// 試合の種類（ソロ・フレックス・ノーマル）で絞った、リメイク以外の試合
+function baseGames() {
+  return allGames.filter((m) => {
+    if (m.remake) return false;
+    const g = queueGroupOf(m.queue);
+    if (filter.queue === 'all') return true;
+    if (filter.queue === 'ranked') return g === 'solo' || g === 'flex';
+    return g === filter.queue;
+  });
+}
+
 function filtered() {
-  let list = allGames.filter((m) => !m.remake);
+  let list = baseGames();
   if (filter.lane !== 'ALL') list = list.filter((m) => laneOf(m) === filter.lane);
   if (filter.champ) list = list.filter((m) => meOf(m).champ === filter.champ);
   if (filter.last !== 'all') list = list.slice(0, Number(filter.last));
@@ -89,13 +101,14 @@ function filtered() {
 }
 
 function renderFilters() {
-  const valid = allGames.filter((m) => !m.remake);
+  $('f-queue').value = filter.queue;
+  const valid = baseGames();
   const counts = {};
   for (const m of valid) counts[laneOf(m)] = (counts[laneOf(m)] || 0) + 1;
 
   // レーンのボタン
   const lanes = [{ key: 'ALL', name: '全部', n: valid.length }, ...LANES.map((l) => ({ ...l, n: counts[l.key] || 0 }))];
-  if (filter.lane !== 'ALL' && !counts[filter.lane]) {
+  if (filter.lane !== 'ALL' && !counts[filter.lane] && valid.length) {
     // 選んでいたレーンの試合がないときは、一番多いレーンにする
     const most = LANES.map((l) => l.key).sort((a, b) => (counts[b] || 0) - (counts[a] || 0))[0];
     filter.lane = counts[most] ? most : 'ALL';
@@ -103,7 +116,7 @@ function renderFilters() {
   const laneBox = $('f-lane');
   laneBox.replaceChildren();
   for (const l of lanes) {
-    if (l.key !== 'ALL' && !l.n) continue;
+    if (l.key !== 'ALL' && !l.n && l.key !== filter.lane) continue;
     const b = document.createElement('button');
     b.className = 'seg' + (filter.lane === l.key ? ' active' : '');
     b.textContent = `${l.name} `;
@@ -525,7 +538,11 @@ export function renderAnalysis() {
   renderFilters();
   const list = filtered();
   const laneLabel = filter.lane === 'ALL' ? '全レーン' : LANE_NAME[filter.lane];
-  $('a-scope').textContent = `${laneLabel}${filter.champ ? `・${champName(filter.champ)}` : ''}　${list.length}試合`;
+  const queueLabel = { all: '', ranked: 'ランク・' }[filter.queue] ?? `${QUEUE_GROUPS[filter.queue]?.name}・`;
+  $('a-scope').textContent = `${queueLabel}${laneLabel}${filter.champ ? `・${champName(filter.champ)}` : ''}　${list.length}試合`;
+  $('analysis-none').hidden = list.length > 0;
+  $('analysis-content').hidden = list.length === 0;
+  if (!list.length) return;
   renderTiles(list);
   renderDuration(list);
   renderDiff(list);
@@ -537,6 +554,11 @@ export function renderAnalysis() {
 }
 
 export function initAnalysis() {
+  $('f-queue').addEventListener('change', (e) => {
+    filter.queue = e.target.value;
+    saveFilter();
+    renderAnalysis();
+  });
   $('f-champ').addEventListener('change', (e) => {
     filter.champ = e.target.value;
     saveFilter();

@@ -26,6 +26,13 @@
         <!-- 絞り込み（下のすべてにかかる） -->
         <div class="filters">
           <div class="segs" id="f-lane" role="group" aria-label="レーン"></div>
+          <select id="f-queue" aria-label="試合の種類">
+            <option value="all">すべての試合</option>
+            <option value="ranked">ランク（ソロ＋フレックス）</option>
+            <option value="solo">ソロランク</option>
+            <option value="flex">フレックス</option>
+            <option value="normal">ノーマル</option>
+          </select>
           <select id="f-champ" aria-label="自分のチャンピオン"></select>
           <select id="f-last" aria-label="期間">
             <option value="all">取り込んだ全試合</option>
@@ -36,6 +43,8 @@
           <span class="scope" id="a-scope"></span>
         </div>
 
+        <p class="empty" id="analysis-none" hidden>この条件の試合はありません。上の絞り込みを変えてください。</p>
+        <div id="analysis-content">
         <div class="tiles" id="a-tiles"></div>
 
         <div class="grid2">
@@ -136,6 +145,7 @@
             </table>
           </div>
         </div>
+        </div>
       </div>
     </section>
 
@@ -146,7 +156,7 @@
         <table class="matches">
           <thead>
             <tr>
-              <th>日時</th><th>結果</th><th>レーン</th><th>対面</th><th>KDA</th><th>CS</th>
+              <th>日時</th><th>結果</th><th>種類</th><th>レーン</th><th>対面</th><th>KDA</th><th>CS</th>
               <th title="10分時点の自分のCS − 相手のCS">10分CS差</th>
               <th title="15分時点の自分のゴールド − 相手のゴールド">15分ゴールド差</th>
               <th>時間</th><th>パッチ</th>
@@ -186,12 +196,13 @@
               <input id="s-tag" type="text" placeholder="JP1" autocomplete="off">
             </label>
           </div>
-          <label>取り込む試合
-            <select id="s-scope">
-              <option value="solo">ソロランクだけ</option>
-              <option value="ranked">ランク戦全部（ソロ＋フレックス）</option>
-            </select>
-          </label>
+          <fieldset class="checks">
+            <legend>取り込む試合の種類</legend>
+            <label><input type="checkbox" id="s-q-solo"> ソロランク</label>
+            <label><input type="checkbox" id="s-q-flex"> フレックス</label>
+            <label><input type="checkbox" id="s-q-normal"> ノーマル</label>
+            <p class="note">ノーマルはサモナーズリフトの試合だけ（ドラフト・ブラインド・クイックプレイ・スイフトプレイ）。ARAM・アリーナは入りません。</p>
+          </fieldset>
           <div class="buttons">
             <button class="primary" id="btn-save">保存</button>
             <button id="btn-test">接続テスト</button>

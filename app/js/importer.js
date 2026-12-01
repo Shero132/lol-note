@@ -6,7 +6,7 @@
 import { createApi } from './api.js';
 import { saveMatch, allMatchIds } from './db.js';
 import { extractMatch } from './extract.js';
-import { saveSettings, riotIdText } from './settings.js';
+import { saveSettings, riotIdText, QUEUE_GROUPS } from './settings.js';
 
 const PAGE = 100; // 試合IDは1回で100件までもらえる
 
@@ -25,15 +25,26 @@ export async function importMatches(settings, { want, onProgress, onWait, isCanc
     settings = saveSettings({ puuid, puuidFor: idText });
   }
 
-  // 2. 試合IDの一覧（新しい順）
-  const ids = [];
-  for (let start = 0; ids.length < want; start += PAGE) {
-    if (isCancelled?.()) return { done: 0, skipped: 0, cancelled: true };
-    report({ phase: 'ids', message: `試合の一覧をもらっています…（${ids.length}件）` });
-    const page = await api.matchIds(puuid, start, Math.min(PAGE, want - ids.length), settings.scope);
-    ids.push(...page);
-    if (page.length < PAGE) break;
+  // 2. 試合IDの一覧：選んだ種類（ソロ・フレックス・ノーマル）ごとにもらって、合わせて新しい順に並べる
+  const queues = Object.entries(QUEUE_GROUPS)
+    .filter(([key]) => settings.queues?.[key])
+    .flatMap(([, g]) => g.ids);
+  if (!queues.length) throw new Error('設定画面で、取り込む試合の種類を1つ以上選んでください');
+  const found = new Set();
+  for (const queue of queues) {
+    let got = 0;
+    for (let start = 0; got < want; start += PAGE) {
+      if (isCancelled?.()) return { done: 0, skipped: 0, cancelled: true };
+      report({ phase: 'ids', message: `試合の一覧をもらっています…（${found.size}件）` });
+      const count = Math.min(PAGE, want - got);
+      const page = await api.matchIds(puuid, start, count, queue);
+      page.forEach((id) => found.add(id));
+      got += page.length;
+      if (page.length < count) break; // もう古い試合がない
+    }
   }
+  // 試合IDの数字は新しい試合ほど大きい
+  const ids = [...found].sort((a, b) => Number(b.split('_')[1]) - Number(a.split('_')[1])).slice(0, want);
 
   const have = await allMatchIds();
   const todo = ids.filter((id) => !have.has(id));

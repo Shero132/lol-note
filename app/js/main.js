@@ -1,6 +1,6 @@
 // 画面の動き（タブの切り替え・設定・取り込み・試合一覧）
 
-import { loadSettings, saveSettings, riotIdText } from './settings.js';
+import { loadSettings, saveSettings, riotIdText, QUEUE_GROUPS, queueGroupOf } from './settings.js';
 import { createApi } from './api.js';
 import { allMatches, clearMatches } from './db.js';
 import { importMatches, estimateSeconds } from './importer.js';
@@ -35,7 +35,7 @@ function fillSettingsForm() {
   $('s-password').value = settings.password;
   $('s-name').value = settings.gameName;
   $('s-tag').value = settings.tagLine;
-  $('s-scope').value = settings.scope;
+  for (const key of Object.keys(QUEUE_GROUPS)) $(`s-q-${key}`).checked = !!settings.queues?.[key];
   $('who').textContent = riotIdText(settings);
 }
 
@@ -56,7 +56,7 @@ function readSettingsForm() {
     password: $('s-password').value,
     gameName: name,
     tagLine: tag,
-    scope: $('s-scope').value,
+    queues: Object.fromEntries(Object.keys(QUEUE_GROUPS).map((key) => [key, $(`s-q-${key}`).checked])),
   };
 }
 
@@ -92,6 +92,10 @@ $('btn-test').addEventListener('click', async () => {
 // ---------- 取り込み ----------
 $('btn-import').addEventListener('click', async () => {
   settings = saveSettings(readSettingsForm());
+  if (!Object.values(settings.queues).some(Boolean)) {
+    setMsg('import-msg', '「取り込む試合の種類」を1つ以上選んでください', 'err');
+    return;
+  }
   const want = Number($('i-want').value);
   cancelRequested = false;
   $('btn-import').disabled = true;
@@ -207,6 +211,7 @@ async function refreshMatches() {
       return `<tr class="${cls}">
         <td>${formatDate(m.start)}</td>
         <td class="result ${cls}">${result}</td>
+        <td class="muted">${esc(QUEUE_GROUPS[queueGroupOf(m.queue)]?.name || '-')}</td>
         <td>${esc(LANE_NAME[m.position] || '-')}</td>
         <td><div class="vs">${champCell(me.champ)}<span class="x">vs</span>${opp ? champCell(opp.champ) : '<span class="muted">（不明）</span>'}</div></td>
         <td>${me.k} / ${me.d} / ${me.a}</td>
