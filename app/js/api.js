@@ -30,7 +30,8 @@ function throttled(fn) {
 }
 
 export function createApi(settings, { onWait } = {}) {
-  const base = (settings.workerUrl || '').replace(/\/+$/, '');
+  let base = (settings.workerUrl || '').trim().replace(/\/+$/, '');
+  if (base && !/^https?:\/\//i.test(base)) base = `https://${base}`;
 
   async function get(path, params) {
     if (!base) throw new ApiError('設定画面で「中継サーバーのURL」を入れてください', 0);
@@ -46,7 +47,10 @@ export function createApi(settings, { onWait } = {}) {
           await sleep(3000);
           continue;
         }
-        throw new ApiError('中継サーバーにつながりません。URLとネット接続を確認してください', 0);
+        throw new ApiError(
+          `中継サーバーにつながりません（${base}）。\nURL のつづりと、ネット接続を確認してください。\n広告ブロックなどのブラウザ拡張機能やセキュリティソフトが止めている場合もあります`,
+          0,
+        );
       }
       if (res.ok) return res.json();
 

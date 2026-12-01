@@ -39,8 +39,11 @@ function readSettingsForm() {
   let name = $('s-name').value.trim();
   let tag = $('s-tag').value.trim().replace(/^#/, '');
   if (name.includes('#') && !tag) [name, tag] = name.split('#').map((s) => s.trim());
+  // URL の「https://」を付け忘れても使えるようにする（全角の文字や空白も取り除く）
+  let workerUrl = $('s-worker').value.normalize('NFKC').replace(/\s+/g, '');
+  if (workerUrl && !/^https?:\/\//i.test(workerUrl)) workerUrl = `https://${workerUrl}`;
   return {
-    workerUrl: $('s-worker').value.trim(),
+    workerUrl,
     password: $('s-password').value,
     gameName: name,
     tagLine: tag,
