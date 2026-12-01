@@ -526,7 +526,7 @@ async function drawCatalog() {
   const I = await loadItems();
   document.querySelectorAll('#id-cats .seg').forEach((b) => b.classList.toggle('active', b.dataset.cat === itemCat));
   const q = normalizeText($('id-q').value);
-  const list = I.list.filter((it) => (itemCat === 'all' || it.category === itemCat) && (!q || it.search.includes(q)));
+  const list = I.list.filter((it) => (itemCat === 'all' || it.cats.includes(itemCat)) && (!q || it.search.includes(q)));
   const box = $('id-list');
   box.replaceChildren();
   if (!list.length) {

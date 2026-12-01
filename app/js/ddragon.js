@@ -195,10 +195,43 @@ export const ITEM_CATEGORIES = [
   { key: 'all', name: 'すべて' },
   { key: 'starter', name: 'スタート' },
   { key: 'boots', name: 'ブーツ' },
-  { key: 'legendary', name: '完成アイテム' },
+  { key: 'fighter', name: 'ファイター' },
+  { key: 'tank', name: 'タンク' },
+  { key: 'assassin', name: 'アサシン' },
+  { key: 'mage', name: 'メイジ' },
+  { key: 'marksman', name: 'マークスマン' },
+  { key: 'support', name: 'サポート' },
   { key: 'component', name: '素材' },
   { key: 'consumable', name: '消耗品・ワード' },
 ];
+
+// 完成アイテムの役割（ゲーム内のショップと同じ考え方。1つのアイテムが複数の役割に入ることもある）
+// Riot のデータには役割の情報がないので、パッチ 16.23 時点のアイテムを手で割り当てている。
+// ここにない新しいアイテムは guessRoles() で性能から推測する。
+const F = 'fighter', T = 'tank', A = 'assassin', M = 'mage', K = 'marksman', S = 'support';
+const ITEM_ROLES = {
+  2065: [S], 2501: [F], 2502: [T], 2503: [M], 2504: [T, F], 2510: [F, M], 2512: [K], 2517: [F], 2520: [A], 2522: [M],
+  2523: [K], 2524: [S, T], 2525: [T, F], 3003: [M], 3004: [K, F], 3026: [F, K], 3031: [K], 3032: [K], 3033: [K], 3036: [K],
+  3041: [M], 3046: [K], 3050: [S, T], 3053: [F], 3065: [T, F], 3068: [T], 3071: [F], 3072: [K], 3073: [F], 3074: [F],
+  3075: [T], 3078: [F], 3083: [T], 3084: [T], 3085: [K], 3087: [K], 3089: [M], 3091: [F, K], 3094: [K], 3095: [K],
+  3100: [M, A], 3102: [M], 3107: [S], 3109: [S, T], 3110: [T], 3115: [M], 3116: [M], 3118: [M], 3119: [T, F], 3124: [K, F],
+  3135: [M], 3137: [M], 3139: [K], 3142: [A], 3143: [T], 3146: [M, A], 3152: [M, A], 3153: [K, F], 3156: [F, A], 3157: [M],
+  3161: [F], 3165: [M], 3179: [A], 3181: [F], 3190: [S, T], 3222: [S], 3302: [K, F], 3504: [S], 3508: [K], 3742: [T, F],
+  3748: [F, T], 3814: [A], 4005: [S], 4401: [T], 4628: [M], 4629: [M], 4633: [M, F], 4645: [M], 4646: [M], 6333: [F],
+  6609: [F], 6610: [F], 6616: [S], 6617: [S], 6620: [S], 6621: [S], 6631: [F], 6653: [M], 6655: [M], 6657: [M],
+  6662: [T, F], 6664: [T], 6665: [T], 6672: [K], 6673: [K], 6675: [K], 6676: [K], 6692: [F, A], 6694: [F, A], 6695: [A],
+  6696: [A, F], 6697: [A], 6698: [A, F], 6699: [A], 8010: [M], 8020: [T],
+};
+
+function guessRoles(x) {
+  const t = new Set(x.tags || []);
+  if (t.has('GoldPer') || (t.has('ManaRegen') && !t.has('Damage') && !t.has('CriticalStrike'))) return [S];
+  if (t.has('CriticalStrike')) return [K];
+  if (t.has('SpellDamage')) return [M];
+  if (t.has('ArmorPenetration') && !t.has('Health')) return [A];
+  if (t.has('Damage') || t.has('AttackSpeed')) return [F];
+  return [T];
+}
 
 let itemsPromise = null;
 export function loadItems() {
@@ -221,7 +254,7 @@ export function loadItems() {
             icon: `${BASE}/cdn/${state.version}/img/item/${x.image?.full || `${id}.png`}`,
             plaintext: x.plaintext || '',
             desc: cleanText(x.description).slice(0, 400),
-            category: itemCategory(x),
+            cats: itemCategories(id, x, json.data),
             // 検索用：名前と、Riot が用意している読みがな・あだ名（例：ぶらくり、あかぽ）
             search: normalizeText(`${x.name};${x.colloq || ''}`),
           };
@@ -243,14 +276,21 @@ export function loadItems() {
 // データ上はサモナーズリフトでも使えることになっているが、実際は ARAM 用のスタートアイテム
 const ARAM_ONLY = new Set(['2051', '3112', '3177', '3184']);
 
-function itemCategory(x) {
+// アイテムの分類（複数に入ることがある）。all は item.json の全アイテム（素材がブーツかを調べるのに使う）
+function itemCategories(id, x, all) {
   const tags = x.tags || [];
-  if (tags.includes('Consumable') || tags.includes('Trinket')) return 'consumable';
-  if (tags.includes('Boots')) return 'boots';
+  const from = x.from || [];
+  const into = x.into || [];
+  if (tags.includes('Consumable') || tags.includes('Trinket')) return ['consumable'];
+  // ブーツ：ブーツの印があるもの、またはブーツから進化するもの（ガンメタルブーツなど、印が付いていないものがある）
+  if (tags.includes('Boots') || from.some((f) => (all[f]?.tags || []).includes('Boots'))) return ['boots'];
+  // サポートアイテム（ワールドアトラスと、その進化先）
+  if (tags.includes('GoldPer') && tags.includes('Vision')) return from.length ? ['support'] : ['starter', 'support'];
   // スタート：レーン・ジャングル用で、素材から作らず、ほとんど上位アイテムにならないもの（ドラン系・ダークシール・ジャングルの幼体など）
-  if ((tags.includes('Lane') || tags.includes('Jungle')) && !(x.from || []).length && (x.into || []).length <= 1) return 'starter';
-  if (!(x.into || []).length && (x.gold?.total ?? 0) >= 2000) return 'legendary';
-  return 'component';
+  if ((tags.includes('Lane') || tags.includes('Jungle')) && !from.length && into.length <= 1) return ['starter'];
+  // 完成アイテム：それ以上進化しないもの（メジャイのように安いものも含む）
+  if (!into.length && (from.length || (x.gold?.total ?? 0) >= 2000)) return [...(ITEM_ROLES[id] || guessRoles(x))];
+  return ['component'];
 }
 
 // 説明文に入っている <br> や色付けのタグを取り除いて、ただの文章にする
