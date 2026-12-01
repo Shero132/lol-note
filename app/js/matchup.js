@@ -5,7 +5,7 @@
 // - 右に相手のスキル（アイコン・CD・説明）と、公式の「相手として戦うときのヒント」
 
 import { championList, champName, champIcon, champId, loadChampion, currentPatch, normalizeText } from './ddragon.js';
-import { getNote, saveNote, allNotes, hasContent, EMPTY_NOTE } from './notes.js';
+import { getNote, saveNote, allNotes, hasContent, EMPTY_NOTE, getChampNote } from './notes.js';
 import { openRuneEditor, openItemEditor, renderRuneSummary, renderItemSummary, hasRunes, hasItems } from './build.js';
 
 const $ = (id) => document.getElementById(id);
@@ -243,40 +243,107 @@ function renderNote() {
 }
 
 // ---------- ルーン・アイテム ----------
-function renderBuild(n) {
-  renderRuneSummary($('mu-rune-view'), n.runePage);
-  renderItemSummary($('mu-item-view'), n.itemBlocks);
-  // クイック確認：このノートに無ければ共通ノートのものを出す
-  const common = current.mine ? getNote(current.opp, '') : null;
-  const runes = hasRunes(n.runePage) ? n.runePage : common?.runePage;
-  const items = hasItems(n.itemBlocks) ? n.itemBlocks : common?.itemBlocks;
-  $('mu-quick-build').hidden = !hasRunes(runes) && !hasItems(items);
-  renderRuneSummary($('mu-quick-runes'), runes, { compact: true });
-  renderItemSummary($('mu-quick-items'), items, { only: 2 });
+// ルーン・アイテムは「自分のチャンピオン」ごと。マイチャンプのセットから選ぶか、この対面専用に組む。
+// 何も選んでいなければ、マイチャンプの1つ目のセット（基本）を使う。
+const KINDS = {
+  rune: { setsField: 'runeSets', idField: 'runeSetId', customField: 'runePage', valueField: 'page', has: hasRunes, label: 'ルーン' },
+  item: { setsField: 'itemSets', idField: 'itemSetId', customField: 'itemBlocks', valueField: 'blocks', has: hasItems, label: 'アイテム' },
+};
+
+function champSets(kind) {
+  if (!current.mine) return [];
+  return getChampNote(current.mine)?.[KINDS[kind].setsField] || [];
 }
 
-// 「前に組んだものを読み込む」用：同じ自分のチャンピオンで最近組んだもの → なければ何でも最近のもの
-function previousBuild(field, test) {
-  const others = allNotes()
-    .filter((x) => test(x[field]) && !(champId(x.opp) === current.opp && (x.mine || '') === current.mine))
-    .sort((a, b) => b.updatedAt - a.updatedAt);
-  const same = others.find((x) => current.mine && x.mine && champId(x.mine) === current.mine);
-  return (same || others[0])?.[field] || null;
+// いまの対面ノートで使うセットを決める → { mode: 'set'|'custom', id, name, value } または null
+function resolve(kind, n) {
+  const k = KINDS[kind];
+  const sets = champSets(kind);
+  const id = n[k.idField];
+  const custom = { mode: 'custom', id: 'custom', name: 'この対面専用', value: n[k.customField] };
+  const base = sets.length ? { mode: 'set', id: sets[0].id, name: sets[0].name, value: sets[0][k.valueField], isDefault: true } : null;
+  if (id === 'custom') return custom;
+  if (id) {
+    const s = sets.find((x) => x.id === id);
+    if (s) return { mode: 'set', id: s.id, name: s.name, value: s[k.valueField] };
+    // 選んでいたセットがマイチャンプで消されたときは「基本」に戻す
+    return base || (k.has(n[k.customField]) ? custom : null);
+  }
+  // まだ何も選んでいない：前の版で組んだ専用セットがあればそれ、なければ基本
+  if (k.has(n[k.customField])) return custom;
+  return base;
+}
+
+function renderBuild(n) {
+  const enabled = !!current.mine;
+  $('mu-build-hint').hidden = enabled;
+  $('mu-rune-box').hidden = !enabled;
+  $('mu-item-box').hidden = !enabled;
+  if (!enabled) {
+    $('mu-quick-build').hidden = true;
+    return;
+  }
+  for (const kind of ['rune', 'item']) {
+    const r = resolve(kind, n);
+    drawChoice(kind, n, r);
+    const view = $(`mu-${kind}-view`);
+    if (kind === 'rune') renderRuneSummary(view, r?.value);
+    else renderItemSummary(view, r?.value);
+    $(`mu-${kind}-edit`).hidden = r?.mode !== 'custom';
+  }
+  // クイック確認
+  const rr = resolve('rune', n);
+  const ri = resolve('item', n);
+  $('mu-quick-build').hidden = !hasRunes(rr?.value) && !hasItems(ri?.value);
+  $('mu-quick-runes-label').textContent = rr ? `ルーン（${rr.name}）` : 'ルーン';
+  $('mu-quick-items-label').textContent = ri ? `アイテム（${ri.name}）` : 'アイテム';
+  renderRuneSummary($('mu-quick-runes'), rr?.value, { compact: true });
+  renderItemSummary($('mu-quick-items'), ri?.value, { only: 2 });
+}
+
+// 「どのセットを使うか」のボタン
+function drawChoice(kind, n, r) {
+  const k = KINDS[kind];
+  const box = $(`mu-${kind}-choice`);
+  box.replaceChildren();
+  const sets = champSets(kind);
+  const add = (id, label, title) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'seg' + (r?.id === id ? ' active' : '');
+    b.textContent = label;
+    if (title) b.title = title;
+    b.addEventListener('click', () => {
+      const note = collect();
+      note[k.idField] = id;
+      persist(note);
+      renderBuild(note);
+      // 専用を選んで、まだ何も組んでいなければ、そのまま組む画面を開く
+      if (id === 'custom' && !k.has(note[k.customField])) (kind === 'rune' ? editRunes : editItems)();
+    });
+    box.appendChild(b);
+  };
+  sets.forEach((s, i) => add(s.id, i === 0 && s.name.trim() !== '基本' ? `${s.name}（基本）` : s.name));
+  add('custom', 'この対面専用', 'この対面のためだけに組む');
+  $(`mu-${kind}-sets-empty`).hidden = sets.length > 0;
 }
 
 function whoText() {
-  return `${champName(current.opp)}戦・${current.mine ? champName(current.mine) : '共通'}`;
+  return `${champName(current.opp)}戦・${champName(current.mine)}`;
 }
 
+// この対面専用のセットを組む（下書きは、いまの専用セット → マイチャンプの基本）
 function editRunes() {
   flushSave();
+  const n = noteNow();
   openRuneEditor({
-    page: noteNow().runePage,
-    forText: whoText(),
-    previous: previousBuild('runePage', hasRunes),
+    page: hasRunes(n.runePage) ? n.runePage : champSets('rune')[0]?.page || null,
+    forText: `${whoText()}・この対面専用`,
+    previous: null,
     onSave: (page) => {
       const note = collect();
       note.runePage = page;
+      note.runeSetId = 'custom';
       persist(note);
       renderBuild(note);
     },
@@ -285,13 +352,15 @@ function editRunes() {
 
 function editItems() {
   flushSave();
+  const n = noteNow();
   openItemEditor({
-    blocks: noteNow().itemBlocks,
-    forText: whoText(),
-    previous: previousBuild('itemBlocks', hasItems),
+    blocks: hasItems(n.itemBlocks) ? n.itemBlocks : champSets('item')[0]?.blocks || null,
+    forText: `${whoText()}・この対面専用`,
+    previous: null,
     onSave: (blocks) => {
       const note = collect();
       note.itemBlocks = blocks;
+      note.itemSetId = 'custom';
       persist(note);
       renderBuild(note);
     },
@@ -592,6 +661,17 @@ export function initMatchup() {
   for (const f of FIELDS) $(`mu-${f}`).addEventListener('input', scheduleSave);
   $('mu-rune-edit').addEventListener('click', editRunes);
   $('mu-item-edit').addEventListener('click', editItems);
+  // 「マイチャンプでセットを作る・直す」
+  document.querySelectorAll('[data-open-mychamp]').forEach((b) =>
+    b.addEventListener('click', () => {
+      flushSave();
+      document.dispatchEvent(new CustomEvent('open-mychamp', { detail: { champ: current.mine } }));
+    }),
+  );
+  // マイチャンプでセットが変わったら、この画面の表示も直す
+  document.addEventListener('mychamp-changed', (e) => {
+    if (current.opp && current.mine && e.detail.champ === current.mine) renderBuild(noteNow());
+  });
   window.addEventListener('beforeunload', flushSave);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushSave();

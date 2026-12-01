@@ -13,6 +13,7 @@
       <button data-tab="analysis">分析</button>
       <button data-tab="matches">試合一覧</button>
       <button data-tab="matchup">マッチアップ</button>
+      <button data-tab="mychamp">マイチャンプ</button>
       <button data-tab="settings">設定・取り込み</button>
     </nav>
     <div class="who" id="who"></div>
@@ -223,11 +224,11 @@
               <p class="common-next" id="mu-common-next" hidden><span class="muted">共通のメモ：</span><span id="mu-common-next-text"></span></p>
               <div class="quick-build" id="mu-quick-build" hidden>
                 <div>
-                  <div class="label">ルーン</div>
+                  <div class="label" id="mu-quick-runes-label">ルーン</div>
                   <div id="mu-quick-runes"></div>
                 </div>
                 <div>
-                  <div class="label">アイテム</div>
+                  <div class="label" id="mu-quick-items-label">アイテム</div>
                   <div id="mu-quick-items"></div>
                 </div>
               </div>
@@ -246,20 +247,31 @@
               <label>気をつけること
                 <textarea id="mu-watch" rows="3" placeholder="例：Qの後は離れる。6レベル以降は体力半分で戦わない"></textarea>
               </label>
-              <div class="build-box">
+              <p class="note build-hint" id="mu-build-hint" hidden>ルーン・アイテムは、上の「自分」で自分のチャンピオンを選ぶと設定できます。</p>
+              <div class="build-box" id="mu-rune-box">
                 <div class="build-head">
                   <span class="label">ルーン</span>
-                  <button type="button" class="small-btn" id="mu-rune-edit">ルーンを組む</button>
+                  <div class="segs small" id="mu-rune-choice" role="group" aria-label="使うルーンセット"></div>
                 </div>
+                <p class="note" id="mu-rune-sets-empty">「マイチャンプ」でルーンセットを作ると、ここで選べます。</p>
                 <div id="mu-rune-view"></div>
+                <div class="build-actions">
+                  <button type="button" class="small-btn" id="mu-rune-edit">この対面専用のルーンを組む</button>
+                  <button type="button" class="link-btn" data-open-mychamp>マイチャンプでセットを作る・直す</button>
+                </div>
                 <input id="mu-runes" type="text" placeholder="ルーンのメモ（例：相手がAP寄りなら2つ目を変える）" aria-label="ルーンのメモ">
               </div>
-              <div class="build-box">
+              <div class="build-box" id="mu-item-box">
                 <div class="build-head">
                   <span class="label">アイテム</span>
-                  <button type="button" class="small-btn" id="mu-item-edit">アイテムを組む</button>
+                  <div class="segs small" id="mu-item-choice" role="group" aria-label="使うアイテムセット"></div>
                 </div>
+                <p class="note" id="mu-item-sets-empty">「マイチャンプ」でアイテムセットを作ると、ここで選べます。</p>
                 <div id="mu-item-view"></div>
+                <div class="build-actions">
+                  <button type="button" class="small-btn" id="mu-item-edit">この対面専用のアイテムを組む</button>
+                  <button type="button" class="link-btn" data-open-mychamp>マイチャンプでセットを作る・直す</button>
+                </div>
                 <input id="mu-items" type="text" placeholder="アイテムのメモ（例：相手が回復を積んだら重傷を早めに）" aria-label="アイテムのメモ">
               </div>
               <label>自由メモ
@@ -274,6 +286,78 @@
             <p class="note">説明をクリックすると全文が出ます。「☆ 注意」を押すと、左の「注意するスキル」に出ます。<span id="mu-skills-msg"></span></p>
             <div id="mu-skills"></div>
             <div class="tips" id="mu-tips"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- マイチャンプ：自分が使うチャンピオンのメモ -->
+    <section class="page" id="page-mychamp">
+      <div class="card">
+        <div class="label">自分のチャンピオン（よく使う順）</div>
+        <div class="champ-row" id="mc-list"></div>
+        <p class="note" id="mc-list-empty">試合を取り込むと、よく使うチャンピオンがここに出ます。</p>
+        <input id="mc-q" type="search" class="mc-search" placeholder="ほかのチャンピオンを検索（ひらがなOK）" autocomplete="off" aria-label="自分のチャンピオンを検索">
+        <div class="champ-row" id="mc-results"></div>
+      </div>
+
+      <div id="mc-detail" hidden>
+        <div class="card mu-head">
+          <img id="mc-icon" alt="">
+          <div class="mu-head-text">
+            <h2 id="mc-name"></h2>
+            <div class="muted" id="mc-title"></div>
+          </div>
+          <div id="mc-stats"></div>
+        </div>
+
+        <div class="mu-grid">
+          <div class="mu-left">
+            <div class="card">
+              <div class="card-head">
+                <h3>メモ</h3>
+                <span class="muted small" id="mc-saved"></span>
+              </div>
+              <label>コンボ
+                <textarea id="mc-combos" rows="4" placeholder="例：E → AA → Q（内側を当てる）→ W → R"></textarea>
+              </label>
+              <label>強み・得意なこと
+                <textarea id="mc-strengths" rows="3" placeholder="例：長い殴り合い、5スタックが溜まったあとのオールイン"></textarea>
+              </label>
+              <label>弱み・苦手なこと
+                <textarea id="mc-weaknesses" rows="3" placeholder="例：遠距離からの削り、足の速い相手"></textarea>
+              </label>
+              <label>強くなるタイミング（パワースパイク）
+                <textarea id="mc-spikes" rows="2" placeholder="例：レベル3、ステラック完成、レベル6"></textarea>
+              </label>
+              <label>自由メモ
+                <textarea id="mc-memo" rows="3"></textarea>
+              </label>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>ルーンセット</h3>
+                <button type="button" class="small-btn" id="mc-add-rune">＋ ルーンセットを追加</button>
+              </div>
+              <p class="note">1つ目が「基本」です。マッチアップノートで何も選んでいない対面では、基本を使います。</p>
+              <div id="mc-runesets"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>アイテムセット</h3>
+                <button type="button" class="small-btn" id="mc-add-item">＋ アイテムセットを追加</button>
+              </div>
+              <p class="note">1つ目が「基本」です。例：「基本」「対AP」「対タンク」</p>
+              <div id="mc-itemsets"></div>
+            </div>
+          </div>
+
+          <div class="card mu-right">
+            <h3>スキル</h3>
+            <p class="note">説明をクリックすると全文が出ます。<span id="mc-skills-msg"></span></p>
+            <div id="mc-skills"></div>
           </div>
         </div>
       </div>
@@ -338,7 +422,7 @@
 
         <div class="card">
           <h2>ノートのバックアップ</h2>
-          <p class="muted">マッチアップノートは、このPCのこのブラウザの中にだけ保存されています。ブラウザのデータを消すと一緒に消えるので、ときどきファイルに書き出しておくと安心です。別のPCに移すときも、書き出したファイルを読み込めば移せます。</p>
+          <p class="muted">マッチアップノートとマイチャンプのメモ（ルーン・アイテムセットも）は、このPCのこのブラウザの中にだけ保存されています。ブラウザのデータを消すと一緒に消えるので、ときどきファイルに書き出しておくと安心です。別のPCに移すときも、書き出したファイルを読み込めば移せます。</p>
           <div class="buttons">
             <button id="btn-export">ファイルに書き出す</button>
             <button id="btn-import-notes">ファイルから読み込む</button>

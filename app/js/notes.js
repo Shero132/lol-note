@@ -1,8 +1,10 @@
-// マッチアップノートの保存（このPCのブラウザの localStorage）
-// ノート1つ ＝「相手チャンピオン」×「自分のチャンピオン（または共通）」
+// ノートの保存（このPCのブラウザの localStorage）
+// - マッチアップノート：「相手チャンピオン」×「自分のチャンピオン（または共通）」ごと
+// - マイチャンプ：自分のチャンピオンごと（コンボ・強み・弱み・ルーンセット・アイテムセット）
 // 手で書いた大事なデータなので、ファイルへの書き出し・読み込み（バックアップ）もできるようにする。
 
 const KEY = 'lolnote.notes';
+const CHAMP_KEY = 'lolnote.mychamps';
 
 export const EMPTY_NOTE = {
   difficulty: 0, // 1〜5（0は未設定）
@@ -12,9 +14,23 @@ export const EMPTY_NOTE = {
   skills: [], // 注意するスキル（'P','Q','W','E','R'）
   runes: '', // ルーンのメモ
   items: '', // アイテムのメモ
-  runePage: null, // アイコンで組んだルーン（build.js の形）
-  itemBlocks: null, // アイコンで組んだアイテム（[{ title, items: [ID] }]）
+  runeSetId: '', // マイチャンプのどのルーンセットを使うか（'' は基本＝1つ目、'custom' はこの対面専用）
+  itemSetId: '',
+  runePage: null, // この対面専用のルーン（build.js の形）
+  itemBlocks: null, // この対面専用のアイテム（[{ title, items: [ID] }]）
   memo: '',
+  updatedAt: 0,
+  patch: '',
+};
+
+export const EMPTY_CHAMP = {
+  combos: '', // コンボ
+  strengths: '', // 強み
+  weaknesses: '', // 弱み
+  spikes: '', // 強くなるタイミング
+  memo: '',
+  runeSets: [], // [{ id, name, page }]（1つ目が「基本」）
+  itemSets: [], // [{ id, name, blocks }]
   updatedAt: 0,
   patch: '',
 };
@@ -23,19 +39,24 @@ function keyOf(opp, mine) {
   return `${opp}|${mine || '*'}`;
 }
 
-function readAll() {
+function read(key) {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || '{}');
+    const v = JSON.parse(localStorage.getItem(key) || '{}');
     return v && typeof v === 'object' ? v : {};
   } catch {
     return {};
   }
 }
+const readAll = () => read(KEY);
+const writeAll = (all) => localStorage.setItem(KEY, JSON.stringify(all));
+const readChamps = () => read(CHAMP_KEY);
+const writeChamps = (all) => localStorage.setItem(CHAMP_KEY, JSON.stringify(all));
 
-function writeAll(all) {
-  localStorage.setItem(KEY, JSON.stringify(all));
+export function newId() {
+  return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+// ---------- マッチアップノート ----------
 export function getNote(opp, mine) {
   const n = readAll()[keyOf(opp, mine)];
   return n ? { ...EMPTY_NOTE, ...n } : null;
@@ -48,17 +69,12 @@ export function saveNote(opp, mine, note, patch) {
   return all[keyOf(opp, mine)];
 }
 
-export function deleteNote(opp, mine) {
-  const all = readAll();
-  delete all[keyOf(opp, mine)];
-  writeAll(all);
-}
-
 // 何か書いてあるノートかどうか
 export function hasContent(n) {
   if (!n) return false;
   if (n.runePage?.keystone || n.runePage?.primary) return true;
   if (Array.isArray(n.itemBlocks) && n.itemBlocks.some((b) => b.items?.length)) return true;
+  if (n.runeSetId || n.itemSetId) return true;
   return !!(n.difficulty || n.skills?.length || ['next', 'plan', 'watch', 'runes', 'items', 'memo'].some((k) => (n[k] || '').trim()));
 }
 
@@ -66,12 +82,40 @@ export function allNotes() {
   return Object.values(readAll()).filter(hasContent);
 }
 
-// ---------- バックアップ ----------
-export function exportNotes() {
-  return JSON.stringify({ app: 'lolnote', kind: 'notes', version: 1, exportedAt: new Date().toISOString(), notes: readAll() }, null, 2);
+// ---------- マイチャンプ ----------
+export function getChampNote(champ) {
+  const n = readChamps()[champ];
+  return n ? { ...EMPTY_CHAMP, ...n, champ } : null;
 }
 
-// 読み込み：同じ相手・自分のノートは、新しく更新されたほうを残す
+export function saveChampNote(champ, data, patch) {
+  const all = readChamps();
+  all[champ] = { ...EMPTY_CHAMP, ...data, champ, updatedAt: Date.now(), patch };
+  writeChamps(all);
+  return all[champ];
+}
+
+export function hasChampContent(n) {
+  if (!n) return false;
+  return !!(n.runeSets?.length || n.itemSets?.length || ['combos', 'strengths', 'weaknesses', 'spikes', 'memo'].some((k) => (n[k] || '').trim()));
+}
+
+export function allChampNotes() {
+  return Object.entries(readChamps())
+    .map(([champ, n]) => ({ ...EMPTY_CHAMP, ...n, champ }))
+    .filter(hasChampContent);
+}
+
+// ---------- バックアップ ----------
+export function exportNotes() {
+  return JSON.stringify(
+    { app: 'lolnote', kind: 'notes', version: 2, exportedAt: new Date().toISOString(), notes: readAll(), mychamps: readChamps() },
+    null,
+    2,
+  );
+}
+
+// 読み込み：同じノートは、新しく更新されたほうを残す
 export function importNotes(text) {
   let data;
   try {
@@ -82,21 +126,9 @@ export function importNotes(text) {
   if (data?.app !== 'lolnote' || data?.kind !== 'notes' || typeof data.notes !== 'object') {
     throw new Error('LoL上達ノートのノートのファイルではありません');
   }
-  const all = readAll();
   let added = 0;
   let updated = 0;
-  for (const n of Object.values(data.notes)) {
-    if (!n || typeof n !== 'object' || typeof n.opp !== 'string') continue;
-    const clean = { ...EMPTY_NOTE };
-    for (const f of Object.keys(EMPTY_NOTE)) if (n[f] != null) clean[f] = n[f];
-    clean.opp = n.opp;
-    clean.mine = typeof n.mine === 'string' ? n.mine : '';
-    clean.skills = Array.isArray(n.skills) ? n.skills.filter((s) => ['P', 'Q', 'W', 'E', 'R'].includes(s)) : [];
-    clean.difficulty = Math.max(0, Math.min(5, Number(n.difficulty) || 0));
-    clean.runePage = cleanRunePage(n.runePage);
-    clean.itemBlocks = cleanItemBlocks(n.itemBlocks);
-    for (const f of ['next', 'plan', 'watch', 'runes', 'items', 'memo', 'patch']) clean[f] = typeof clean[f] === 'string' ? clean[f] : '';
-    const key = keyOf(clean.opp, clean.mine);
+  const merge = (all, key, clean) => {
     if (!all[key]) {
       all[key] = clean;
       added++;
@@ -104,12 +136,46 @@ export function importNotes(text) {
       all[key] = clean;
       updated++;
     }
+  };
+
+  const all = readAll();
+  for (const n of Object.values(data.notes || {})) {
+    if (!n || typeof n !== 'object' || typeof n.opp !== 'string') continue;
+    const clean = { ...EMPTY_NOTE, opp: n.opp, mine: typeof n.mine === 'string' ? n.mine : '' };
+    for (const f of ['next', 'plan', 'watch', 'runes', 'items', 'memo', 'patch', 'runeSetId', 'itemSetId']) clean[f] = str(n[f]);
+    clean.skills = Array.isArray(n.skills) ? n.skills.filter((s) => ['P', 'Q', 'W', 'E', 'R'].includes(s)) : [];
+    clean.difficulty = Math.max(0, Math.min(5, Number(n.difficulty) || 0));
+    clean.runePage = cleanRunePage(n.runePage);
+    clean.itemBlocks = cleanItemBlocks(n.itemBlocks);
+    clean.updatedAt = Number(n.updatedAt) || 0;
+    merge(all, keyOf(clean.opp, clean.mine), clean);
   }
   writeAll(all);
+
+  const champs = readChamps();
+  for (const [champ, n] of Object.entries(data.mychamps || {})) {
+    if (!n || typeof n !== 'object' || !/^[A-Za-z0-9]{1,30}$/.test(champ)) continue;
+    const clean = { ...EMPTY_CHAMP };
+    for (const f of ['combos', 'strengths', 'weaknesses', 'spikes', 'memo', 'patch']) clean[f] = str(n[f]);
+    clean.runeSets = (Array.isArray(n.runeSets) ? n.runeSets : []).slice(0, 20).map((s) => ({
+      id: str(s?.id) || newId(),
+      name: str(s?.name).slice(0, 40) || 'ルーン',
+      page: cleanRunePage(s?.page),
+    }));
+    clean.itemSets = (Array.isArray(n.itemSets) ? n.itemSets : []).slice(0, 20).map((s) => ({
+      id: str(s?.id) || newId(),
+      name: str(s?.name).slice(0, 40) || 'アイテム',
+      blocks: cleanItemBlocks(s?.blocks) || [],
+    }));
+    clean.updatedAt = Number(n.updatedAt) || 0;
+    merge(champs, champ, clean);
+  }
+  writeChamps(champs);
   return { added, updated };
 }
 
 // 読み込んだファイルの中身が、決まった形になっているか確かめる
+const str = (v) => (typeof v === 'string' ? v : '');
 const toId = (v) => (Number.isInteger(Number(v)) && v !== null && v !== '' ? Number(v) : null);
 function cleanRunePage(p) {
   if (!p || typeof p !== 'object') return null;

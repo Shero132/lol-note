@@ -8,6 +8,7 @@ import { initDDragon, champName, champIcon } from './ddragon.js';
 import { initAnalysis, setAnalysisData, renderAnalysis, LANES } from './analysis.js';
 import { initMatchup, setMatchupData, showMatchupPage, openMatchup, flushMatchupSave } from './matchup.js';
 import { exportNotes, importNotes } from './notes.js';
+import { initMyChamp, setMyChampData, showMyChampPage, openMyChamp, flushMyChampSave } from './mychamp.js';
 
 const LANE_NAME = Object.fromEntries(LANES.map((l) => [l.key, l.name]));
 
@@ -19,11 +20,13 @@ let cancelRequested = false;
 const TAB_KEY = 'lolnote.tab';
 function showTab(name) {
   flushMatchupSave();
+  flushMyChampSave();
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${name}`));
   // グラフは表示されている幅に合わせて描くので、分析を開いたときに描く
   if (name === 'analysis') renderAnalysis();
   if (name === 'matchup') showMatchupPage();
+  if (name === 'mychamp') showMyChampPage();
   try {
     localStorage.setItem(TAB_KEY, name);
   } catch {}
@@ -173,10 +176,18 @@ $('file-notes').addEventListener('change', async (e) => {
   try {
     const r = importNotes(await file.text());
     setMsg('backup-msg', `読み込みました：新しいノート ${r.added}件、更新したノート ${r.updated}件（同じノートは、新しく書いたほうを残しました）`, 'ok');
-    setMatchupData(await allMatches());
+    const games = await allMatches();
+    setMatchupData(games);
+    setMyChampData(games);
   } catch (err) {
     setMsg('backup-msg', err.message, 'err');
   }
+});
+
+// マッチアップノートから、自分のチャンピオンのマイチャンプを開く
+document.addEventListener('open-mychamp', (e) => {
+  showTab('mychamp');
+  if (e.detail?.champ) openMyChamp(e.detail.champ);
 });
 
 // 分析の「対面ごとの成績」から、その相手のノートを開く
@@ -230,6 +241,7 @@ async function refreshMatches() {
   setAnalysisData(list);
   if ($('page-analysis').classList.contains('active')) renderAnalysis();
   setMatchupData(list);
+  setMyChampData(list);
 
   $('summary').innerHTML = list.length
     ? [
@@ -274,6 +286,7 @@ async function start() {
   } catch {}
   initAnalysis();
   initMatchup();
+  initMyChamp();
   await initDDragon();
   await refreshMatches();
   showTab(tab);

@@ -269,7 +269,7 @@ tr.clickable:hover td, tr.clickable:focus td { background: var(--panel-2); }
 .champ-btn-sub { font-size: 10px; color: var(--muted); }
 
 .mu-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.mu-head #mu-icon { width: 64px; height: 64px; border-radius: 10px; }
+.mu-head #mu-icon, .mu-head #mc-icon { width: 64px; height: 64px; border-radius: 10px; }
 .mu-head h2 { font-size: 22px; margin: 0; }
 .mu-head-text { min-width: 140px; }
 .mu-mine-wrap { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -418,3 +418,26 @@ dialog.editor::backdrop { background: rgba(0, 0, 0, 0.6); }
 .cat-item:hover, .cat-item:focus-visible { background: var(--panel-2); border-color: var(--line); outline: none; }
 .cat-item img { border-radius: 5px; display: block; }
 .cat-gold { font-size: 10px; font-variant-numeric: tabular-nums; }
+
+/* ---------- マイチャンプ・セット ---------- */
+#page-mychamp .card { margin-bottom: 20px; }
+.champ-btn.active { background: var(--panel-2); border-color: var(--accent); }
+.mc-search { margin-top: 12px; max-width: 360px; }
+#mc-results { margin-top: 8px; }
+.mc-stats { margin-left: auto; display: flex; gap: 22px; }
+.mc-stats .label { margin: 0; }
+.mc-stats .value { font-size: 18px; font-weight: 700; }
+
+.set-card { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.set-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.set-badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: rgba(63, 182, 168, 0.18); color: var(--accent); }
+.set-name { width: 180px; margin: 0; padding: 3px 8px; font-weight: 600; font-size: 14px; background: transparent; border-color: transparent; }
+.set-name:hover, .set-name:focus { background: var(--panel-2); border-color: var(--line); }
+.set-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+
+.build-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.build-head .segs { flex-wrap: wrap; }
+.build-head { gap: 10px; flex-wrap: wrap; }
+.build-box .note { margin: 0 0 6px; }
+.build-hint { background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; }
