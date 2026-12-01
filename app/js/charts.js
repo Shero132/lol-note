@@ -173,9 +173,10 @@ export function columnChart(container, categories, series, opts = {}) {
           opts.formatValue ? opts.formatValue(v) : fmt(v);
       }
     });
-    // カテゴリ名
+    // カテゴリ名（スマホなどで幅がせまいときは「10〜15分」→「10-15」のように短くする）
+    const label = band < 60 ? cat.replace(/分/g, '').replace(/(\d)〜(\d)/, '$1-$2') : cat;
     el('text', { x: m.left + band * i + band / 2, y: height - m.bottom + 16, class: 'tick', 'text-anchor': 'middle' }, svg)
-      .textContent = cat;
+      .textContent = label;
     if (opts.subLabels) {
       el('text', { x: m.left + band * i + band / 2, y: height - m.bottom + 31, class: 'tick sub', 'text-anchor': 'middle' }, svg)
         .textContent = opts.subLabels[i];

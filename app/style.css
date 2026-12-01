@@ -474,3 +474,79 @@ dialog.editor::backdrop { background: rgba(0, 0, 0, 0.6); }
 .cs-preview-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .cs-text { height: 460px; font-family: Consolas, "Yu Gothic UI", monospace; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow: auto; resize: vertical; }
 #cs-msg { margin: 0; }
+
+/* =====================================================================
+   スマホ（幅 700px 以下）
+   ===================================================================== */
+@media (max-width: 700px) {
+  /* 上の帯：ブランド名と Riot ID を1行目、タブを2行目（横にスクロール） */
+  .topbar { height: auto; flex-wrap: wrap; gap: 0 12px; padding: 8px 12px 0; }
+  .brand { font-size: 15px; }
+  .who { font-size: 11px; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs { order: 3; flex: 0 0 calc(100% + 24px); margin: 4px -12px 0; padding: 0 4px; height: 42px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; white-space: nowrap; padding: 0 9px; }
+  .tab-long { display: none; }
+
+  main { padding: 14px 12px; }
+  .card { padding: 14px; }
+  #page-analysis .card, #page-matchup .card, #page-mychamp .card { margin-bottom: 14px; }
+  .grid2 { gap: 14px; }
+
+  /* 分析の絞り込み */
+  .filters { gap: 8px; }
+  .filters .segs { width: 100%; }
+  .filters select { flex: 1 1 140px; }
+  .scope { margin-left: 0; }
+  .consult-btn { margin-left: auto; }
+  .tiles { gap: 8px; }
+  .stat { min-width: 0; padding: 10px 12px; }
+  .stat .value { font-size: 18px; }
+  svg .tick { font-size: 10px; }
+
+  /* デスの理由：名前を上、棒と割合を下に */
+  .barlist-row { grid-template-columns: 1fr 84px; row-gap: 2px; }
+  .barlist-name { grid-column: 1 / -1; }
+  .death-grid { gap: 18px; }
+
+  /* マッチアップ */
+  .mu-search input[type="search"] { font-size: 16px; }
+  .champ-btn { width: 64px; }
+  .champ-btn img { width: 40px; height: 40px; }
+  .mu-head { gap: 12px; }
+  .mu-head #mu-icon, .mu-head #mc-icon { width: 48px; height: 48px; }
+  .mu-head h2 { font-size: 19px; }
+  .mu-mine-wrap { margin-left: 0; width: 100%; }
+  .mu-grid { gap: 14px; }
+  .quick-top { gap: 14px; }
+  .quick-build { grid-template-columns: 1fr; gap: 12px; }
+  textarea.big { font-size: 16px; }
+  .record-grid { grid-template-columns: repeat(2, 1fr); }
+  .record .value { font-size: 16px; }
+  .item-sum-row { flex-wrap: wrap; gap: 4px 10px; }
+  .item-sum-title { min-width: 56px; }
+  .skill.flagged { margin: 0 -8px; padding: 12px 8px; }
+
+  /* マイチャンプ */
+  .mc-stats { margin-left: 0; width: 100%; gap: 18px; }
+  .set-name { flex: 1; width: auto; min-width: 120px; }
+  .set-actions { margin-left: 0; width: 100%; }
+
+  /* ダイアログ（ルーン・アイテムを組む、Claudeに相談） */
+  dialog.editor, dialog.editor.wide { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); padding: 14px; }
+  .rune-col { padding: 10px; }
+  .shard-row-label { width: 56px; }
+  .block-title { width: 100%; }
+  .core-row .block.core { flex: 1 1 100%; max-width: none; }
+  .core-row .core-arrow { display: none; }
+  .catalog { padding: 10px; }
+  .catalog-head input { width: 100%; }
+  .item-grid { max-height: 240px; }
+  .cs-text { height: 300px; }
+  .editor-foot { gap: 6px; }
+  .editor-foot button { padding: 7px 10px; }
+
+  /* 設定 */
+  .row .tag { width: 90px; }
+  .legal { padding: 14px 12px 18px; }
+}
