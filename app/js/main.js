@@ -5,6 +5,9 @@ import { createApi } from './api.js';
 import { allMatches, clearMatches } from './db.js';
 import { importMatches, estimateSeconds } from './importer.js';
 import { initDDragon, champName, champIcon } from './ddragon.js';
+import { initAnalysis, setAnalysisData, renderAnalysis, LANES } from './analysis.js';
+
+const LANE_NAME = Object.fromEntries(LANES.map((l) => [l.key, l.name]));
 
 const $ = (id) => document.getElementById(id);
 let settings = loadSettings();
@@ -15,6 +18,8 @@ const TAB_KEY = 'lolnote.tab';
 function showTab(name) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${name}`));
+  // グラフは表示されている幅に合わせて描くので、分析を開いたときに描く
+  if (name === 'analysis') renderAnalysis();
   try {
     localStorage.setItem(TAB_KEY, name);
   } catch {}
@@ -41,7 +46,11 @@ function readSettingsForm() {
   if (name.includes('#') && !tag) [name, tag] = name.split('#').map((s) => s.trim());
   // URL の「https://」を付け忘れても使えるようにする（全角の文字や空白も取り除く）
   let workerUrl = $('s-worker').value.normalize('NFKC').replace(/\s+/g, '');
-  if (workerUrl && !/^https?:\/\//i.test(workerUrl)) workerUrl = `https://${workerUrl}`;
+  if (workerUrl && !/^https?:\/\//i.test(workerUrl)) {
+    // 自分のPCの中（テスト用）は http、それ以外は https
+    const local = /^(localhost|127\.0\.0\.1)(:|\/|$)/.test(workerUrl);
+    workerUrl = `${local ? 'http' : 'https'}://${workerUrl}`;
+  }
   return {
     workerUrl,
     password: $('s-password').value,
@@ -174,8 +183,9 @@ async function refreshMatches() {
   const wins = valid.filter((m) => m.win).length;
 
   $('stored-count').textContent = `保存している試合：${list.length}件`;
-  $('analysis-count').textContent = list.length ? `いま保存している試合：${list.length}件` : '';
   $('match-empty').hidden = list.length > 0;
+  setAnalysisData(list);
+  if ($('page-analysis').classList.contains('active')) renderAnalysis();
 
   $('summary').innerHTML = list.length
     ? [
@@ -197,6 +207,7 @@ async function refreshMatches() {
       return `<tr class="${cls}">
         <td>${formatDate(m.start)}</td>
         <td class="result ${cls}">${result}</td>
+        <td>${esc(LANE_NAME[m.position] || '-')}</td>
         <td><div class="vs">${champCell(me.champ)}<span class="x">vs</span>${opp ? champCell(opp.champ) : '<span class="muted">（不明）</span>'}</div></td>
         <td>${me.k} / ${me.d} / ${me.a}</td>
         <td>${me.cs} <span class="muted">(${csPerMin})</span></td>
@@ -216,8 +227,9 @@ async function start() {
   try {
     tab = localStorage.getItem(TAB_KEY) || (settings.workerUrl ? 'matches' : 'settings');
   } catch {}
-  showTab(tab);
+  initAnalysis();
   await initDDragon();
   await refreshMatches();
+  showTab(tab);
 }
 start();

@@ -19,12 +19,123 @@
   </header>
 
   <main>
-    <!-- 分析（次の段階で作る） -->
+    <!-- 分析 -->
     <section class="page" id="page-analysis">
-      <div class="placeholder">
-        <h2>分析</h2>
-        <p>試合時間ごとの勝率、CS差、キル/デスの時間帯、苦手な対面、ゴールドの推移などのグラフを、次の段階でここに作ります。</p>
-        <p class="muted" id="analysis-count"></p>
+      <p class="empty" id="analysis-empty">まだ試合がありません。「設定・取り込み」から取り込んでください。</p>
+      <div id="analysis-body" hidden>
+        <!-- 絞り込み（下のすべてにかかる） -->
+        <div class="filters">
+          <div class="segs" id="f-lane" role="group" aria-label="レーン"></div>
+          <select id="f-champ" aria-label="自分のチャンピオン"></select>
+          <select id="f-last" aria-label="期間">
+            <option value="all">取り込んだ全試合</option>
+            <option value="20">最新20試合</option>
+            <option value="50">最新50試合</option>
+            <option value="100">最新100試合</option>
+          </select>
+          <span class="scope" id="a-scope"></span>
+        </div>
+
+        <div class="tiles" id="a-tiles"></div>
+
+        <div class="grid2">
+          <div class="card">
+            <h3>試合時間ごとの勝率</h3>
+            <p class="note">どのくらいの長さの試合に強い・弱いか。薄い棒は3試合未満で、まだ当てになりません。</p>
+            <div class="chart" id="c-duration"></div>
+            <details><summary>数字で見る</summary><table class="mini" id="t-duration"></table></details>
+          </div>
+
+          <div class="card">
+            <h3>10分時点のゴールド差ごとの勝率</h3>
+            <p class="note">レーン戦の結果が、最終的な勝ち負けにどれくらい効いているか。</p>
+            <div class="chart" id="c-lead"></div>
+            <details><summary>数字で見る</summary><table class="mini" id="t-lead"></table></details>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 id="h-diff">対面とのゴールド差の推移</h3>
+            <div class="segs small" id="f-metric" role="group" aria-label="比べる数字">
+              <button class="seg active" data-metric="gold">ゴールド</button>
+              <button class="seg" data-metric="cs">CS</button>
+              <button class="seg" data-metric="xp">経験値</button>
+            </div>
+          </div>
+          <p class="note">対面（同じ役割の相手）と比べた差の平均。0より上なら勝っている。勝ち試合と負け試合で、どこから差が開くかを見る。</p>
+          <div class="legend">
+            <span><i class="key line" style="background: var(--c-good)"></i>勝ち試合</span>
+            <span><i class="key line" style="background: var(--c-bad)"></i>負け試合</span>
+          </div>
+          <div class="chart" id="c-diff"></div>
+          <details><summary>数字で見る</summary><table class="mini" id="t-diff"></table></details>
+        </div>
+
+        <div class="card">
+          <h3>時間帯ごとのキルとデス（1試合あたり）</h3>
+          <p class="note" id="n-timing"></p>
+          <div class="legend">
+            <span><i class="key" style="background: var(--c-good)"></i>キル（自分がとどめ）</span>
+            <span><i class="key" style="background: var(--c-bad)"></i>デス</span>
+          </div>
+          <div class="chart" id="c-timing"></div>
+          <details><summary>数字で見る</summary><table class="mini" id="t-timing"></table></details>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>デスの場所と理由</h3>
+            <div class="segs small" id="f-phase" role="group" aria-label="時間帯">
+              <button class="seg active" data-phase="all">全部</button>
+              <button class="seg" data-phase="early">序盤（〜14分）</button>
+              <button class="seg" data-phase="late">14分以降</button>
+            </div>
+          </div>
+          <div class="death-grid">
+            <div>
+              <div class="legend">
+                <span><i class="key dot" style="background: var(--c-good)"></i>キルした場所</span>
+                <span><i class="key dot" style="background: var(--c-bad)"></i>デスした場所</span>
+              </div>
+              <div id="c-map"></div>
+            </div>
+            <div>
+              <h4>デスの理由（何人に倒されたか）</h4>
+              <div id="c-causes"></div>
+              <p class="note" id="n-causes"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>対面ごとの成績</h3>
+            <div class="segs small" id="f-oppsort" role="group" aria-label="並べ方">
+              <button class="seg active" data-sort="games">試合数順</button>
+              <button class="seg" data-sort="worst">勝率が低い順</button>
+              <button class="seg" data-sort="gold">ゴールド差が悪い順</button>
+            </div>
+          </div>
+          <p class="note">「苦手」「得意」は3試合以上の相手だけにつけています。</p>
+          <div class="table-wrap">
+            <table class="matches">
+              <thead><tr><th>相手</th><th>試合</th><th>勝率</th><th>10分CS差</th><th>15分ゴールド差</th><th>対面を倒した<br><span class="muted">回/試合</span></th><th>対面に倒された<br><span class="muted">回/試合</span></th><th></th></tr></thead>
+              <tbody id="t-opps"></tbody>
+            </table>
+          </div>
+          <p class="note" id="n-opps"></p>
+        </div>
+
+        <div class="card">
+          <h3>自分のチャンピオンごとの成績</h3>
+          <div class="table-wrap">
+            <table class="matches">
+              <thead><tr><th>チャンピオン</th><th>試合</th><th>勝率</th><th>KDA</th><th>CS/分</th><th>10分CS差</th><th>15分ゴールド差</th></tr></thead>
+              <tbody id="t-champs"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -35,7 +146,7 @@
         <table class="matches">
           <thead>
             <tr>
-              <th>日時</th><th>結果</th><th>対面</th><th>KDA</th><th>CS</th>
+              <th>日時</th><th>結果</th><th>レーン</th><th>対面</th><th>KDA</th><th>CS</th>
               <th title="10分時点の自分のCS − 相手のCS">10分CS差</th>
               <th title="15分時点の自分のゴールド − 相手のゴールド">15分ゴールド差</th>
               <th>時間</th><th>パッチ</th>

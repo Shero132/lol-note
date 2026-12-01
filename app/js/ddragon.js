@@ -62,6 +62,11 @@ export function champIcon(champ) {
   return `${BASE}/cdn/${state.version}/img/champion/${id}.png`;
 }
 
+// サモナーズリフトの全体マップの画像
+export function mapImage() {
+  return `${BASE}/cdn/${state.version}/img/map/map11.png`;
+}
+
 export function ddragonVersion() {
   return state.version;
 }

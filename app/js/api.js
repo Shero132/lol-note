@@ -31,7 +31,10 @@ function throttled(fn) {
 
 export function createApi(settings, { onWait } = {}) {
   let base = (settings.workerUrl || '').trim().replace(/\/+$/, '');
-  if (base && !/^https?:\/\//i.test(base)) base = `https://${base}`;
+  if (base && !/^https?:\/\//i.test(base)) {
+    const local = /^(localhost|127\.0\.0\.1)(:|\/|$)/.test(base);
+    base = `${local ? 'http' : 'https'}://${base}`;
+  }
 
   async function get(path, params) {
     if (!base) throw new ApiError('設定画面で「中継サーバーのURL」を入れてください', 0);
