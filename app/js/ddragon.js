@@ -71,6 +71,15 @@ export function ddragonVersion() {
   return state.version;
 }
 
+// 検索用に文字のゆれをそろえる（全角/半角、ひらがな→カタカナ、記号や空白を無視）
+export function normalizeText(s) {
+  return String(s || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
+    .replace(/[\s・＝=＆&'’.ー-]/g, '');
+}
+
 // 「16.23.1」→「16.23」（パッチの番号）
 export function currentPatch() {
   return state.version.split('.').slice(0, 2).join('.');
@@ -128,6 +137,120 @@ export async function loadChampion(champ) {
   detailCache.set(id, p);
   p.catch(() => detailCache.delete(id));
   return p;
+}
+
+// ---------- ルーン ----------
+// シャード（ステータスのかけら）は runesReforged.json に入っていないので、ここで決めておく
+const SHARD_ICON = (f) => `${BASE}/cdn/img/perk-images/StatMods/${f}.png`;
+const SHARD = {
+  5008: { name: 'アダプティブフォース', icon: SHARD_ICON('StatModsAdaptiveForceIcon') },
+  5005: { name: '攻撃速度', icon: SHARD_ICON('StatModsAttackSpeedIcon') },
+  5007: { name: 'スキルヘイスト', icon: SHARD_ICON('StatModsCDRScalingIcon') },
+  5010: { name: '移動速度', icon: SHARD_ICON('StatModsMovementSpeedIcon') },
+  5001: { name: '体力（レベルで増える）', icon: SHARD_ICON('StatModsHealthScalingIcon') },
+  5011: { name: '体力', icon: SHARD_ICON('StatModsHealthPlusIcon') },
+  5013: { name: '行動妨害耐性・スロウ耐性', icon: SHARD_ICON('StatModsTenacityIcon') },
+};
+export const SHARD_ROWS = [
+  { label: '攻撃', ids: [5008, 5005, 5007] },
+  { label: 'フレックス', ids: [5008, 5010, 5001] },
+  { label: '防御', ids: [5011, 5013, 5001] },
+];
+export function shardInfo(id) {
+  return SHARD[id] || null;
+}
+
+let runesPromise = null;
+export function loadRunes() {
+  if (!runesPromise) {
+    runesPromise = fetch(`${BASE}/cdn/${state.version}/data/ja_JP/runesReforged.json`)
+      .then((r) => {
+        if (!r.ok) throw new Error('ルーンのデータを取れませんでした');
+        return r.json();
+      })
+      .then((trees) => {
+        const byId = new Map();
+        const list = trees.map((t) => ({
+          id: t.id,
+          name: t.name,
+          icon: `${BASE}/cdn/img/${t.icon}`,
+          rows: t.slots.map((s) =>
+            s.runes.map((r) => {
+              const rune = { id: r.id, name: r.name, icon: `${BASE}/cdn/img/${r.icon}`, desc: cleanText(r.shortDesc), tree: t.id };
+              byId.set(r.id, rune);
+              return rune;
+            }),
+          ),
+        }));
+        const treeById = new Map(list.map((t) => [t.id, t]));
+        return { trees: list, rune: (id) => byId.get(id) || null, tree: (id) => treeById.get(id) || null };
+      });
+    runesPromise.catch(() => (runesPromise = null));
+  }
+  return runesPromise;
+}
+
+// ---------- アイテム ----------
+export const ITEM_CATEGORIES = [
+  { key: 'all', name: 'すべて' },
+  { key: 'starter', name: 'スタート' },
+  { key: 'boots', name: 'ブーツ' },
+  { key: 'legendary', name: '完成アイテム' },
+  { key: 'component', name: '素材' },
+  { key: 'consumable', name: '消耗品・ワード' },
+];
+
+let itemsPromise = null;
+export function loadItems() {
+  if (!itemsPromise) {
+    itemsPromise = fetch(`${BASE}/cdn/${state.version}/data/ja_JP/item.json`)
+      .then((r) => {
+        if (!r.ok) throw new Error('アイテムのデータを取れませんでした');
+        return r.json();
+      })
+      .then((json) => {
+        const byId = new Map();
+        const byName = new Map();
+        // サモナーズリフトで買えるもの。同じ名前が別IDで重なっているもの（別モード用）は小さいIDを残す
+        const entries = Object.entries(json.data).sort((a, b) => Number(a[0]) - Number(b[0]));
+        for (const [id, x] of entries) {
+          const item = {
+            id,
+            name: x.name,
+            gold: x.gold?.total ?? 0,
+            icon: `${BASE}/cdn/${state.version}/img/item/${x.image?.full || `${id}.png`}`,
+            plaintext: x.plaintext || '',
+            desc: cleanText(x.description).slice(0, 400),
+            category: itemCategory(x),
+            // 検索用：名前と、Riot が用意している読みがな・あだ名（例：ぶらくり、あかぽ）
+            search: normalizeText(`${x.name};${x.colloq || ''}`),
+          };
+          byId.set(id, item); // 一覧に出さないアイテムも、名前や画像を出すために覚えておく
+          const usable =
+            x.maps?.['11'] && x.gold?.purchasable && !x.hideFromAll && x.inStore !== false && !x.requiredChampion && !x.requiredAlly &&
+            id.length <= 4 && // 6桁のIDは別モード用の複製
+            !ARAM_ONLY.has(id);
+          if (usable && !byName.has(x.name)) byName.set(x.name, item);
+        }
+        const list = [...byName.values()].sort((a, b) => a.gold - b.gold || a.name.localeCompare(b.name, 'ja'));
+        return { list, item: (id) => byId.get(String(id)) || null };
+      });
+    itemsPromise.catch(() => (itemsPromise = null));
+  }
+  return itemsPromise;
+}
+
+// データ上はサモナーズリフトでも使えることになっているが、実際は ARAM 用のスタートアイテム
+const ARAM_ONLY = new Set(['2051', '3112', '3177', '3184']);
+
+function itemCategory(x) {
+  const tags = x.tags || [];
+  if (tags.includes('Consumable') || tags.includes('Trinket')) return 'consumable';
+  if (tags.includes('Boots')) return 'boots';
+  // スタート：レーン・ジャングル用で、素材から作らず、ほとんど上位アイテムにならないもの（ドラン系・ダークシール・ジャングルの幼体など）
+  if ((tags.includes('Lane') || tags.includes('Jungle')) && !(x.from || []).length && (x.into || []).length <= 1) return 'starter';
+  if (!(x.into || []).length && (x.gold?.total ?? 0) >= 2000) return 'legendary';
+  return 'component';
 }
 
 // 説明文に入っている <br> や色付けのタグを取り除いて、ただの文章にする

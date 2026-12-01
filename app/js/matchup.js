@@ -4,8 +4,9 @@
 // - 下にノート（難易度・序盤の方針・気をつけること・ルーン・アイテム・メモ）。書いたら自動で保存
 // - 右に相手のスキル（アイコン・CD・説明）と、公式の「相手として戦うときのヒント」
 
-import { championList, champName, champIcon, champId, loadChampion, currentPatch } from './ddragon.js';
+import { championList, champName, champIcon, champId, loadChampion, currentPatch, normalizeText } from './ddragon.js';
 import { getNote, saveNote, allNotes, hasContent, EMPTY_NOTE } from './notes.js';
+import { openRuneEditor, openItemEditor, renderRuneSummary, renderItemSummary, hasRunes, hasItems } from './build.js';
 
 const $ = (id) => document.getElementById(id);
 const LAST_KEY = 'lolnote.matchup';
@@ -16,13 +17,7 @@ let detail = null; // 相手チャンピオンのスキルなど
 let saveTimer = null;
 
 // ---------- 文字のゆれをそろえて検索 ----------
-function normalize(s) {
-  return String(s || '')
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60)) // ひらがな→カタカナ
-    .replace(/[\s・＝=＆&'’.]/g, '');
-}
+const normalize = normalizeText;
 
 function search(q) {
   const nq = normalize(q);
@@ -244,6 +239,63 @@ function renderNote() {
   $('mu-common-next').hidden = !(common && common.next.trim());
   $('mu-common-next-text').textContent = common?.next || '';
   renderSaved(n);
+  renderBuild(n);
+}
+
+// ---------- ルーン・アイテム ----------
+function renderBuild(n) {
+  renderRuneSummary($('mu-rune-view'), n.runePage);
+  renderItemSummary($('mu-item-view'), n.itemBlocks);
+  // クイック確認：このノートに無ければ共通ノートのものを出す
+  const common = current.mine ? getNote(current.opp, '') : null;
+  const runes = hasRunes(n.runePage) ? n.runePage : common?.runePage;
+  const items = hasItems(n.itemBlocks) ? n.itemBlocks : common?.itemBlocks;
+  $('mu-quick-build').hidden = !hasRunes(runes) && !hasItems(items);
+  renderRuneSummary($('mu-quick-runes'), runes, { compact: true });
+  renderItemSummary($('mu-quick-items'), items, { only: 2 });
+}
+
+// 「前に組んだものを読み込む」用：同じ自分のチャンピオンで最近組んだもの → なければ何でも最近のもの
+function previousBuild(field, test) {
+  const others = allNotes()
+    .filter((x) => test(x[field]) && !(champId(x.opp) === current.opp && (x.mine || '') === current.mine))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const same = others.find((x) => current.mine && x.mine && champId(x.mine) === current.mine);
+  return (same || others[0])?.[field] || null;
+}
+
+function whoText() {
+  return `${champName(current.opp)}戦・${current.mine ? champName(current.mine) : '共通'}`;
+}
+
+function editRunes() {
+  flushSave();
+  openRuneEditor({
+    page: noteNow().runePage,
+    forText: whoText(),
+    previous: previousBuild('runePage', hasRunes),
+    onSave: (page) => {
+      const note = collect();
+      note.runePage = page;
+      persist(note);
+      renderBuild(note);
+    },
+  });
+}
+
+function editItems() {
+  flushSave();
+  openItemEditor({
+    blocks: noteNow().itemBlocks,
+    forText: whoText(),
+    previous: previousBuild('itemBlocks', hasItems),
+    onSave: (blocks) => {
+      const note = collect();
+      note.itemBlocks = blocks;
+      persist(note);
+      renderBuild(note);
+    },
+  });
 }
 
 function renderSaved(n) {
@@ -538,6 +590,8 @@ export function initMatchup() {
     }
   });
   for (const f of FIELDS) $(`mu-${f}`).addEventListener('input', scheduleSave);
+  $('mu-rune-edit').addEventListener('click', editRunes);
+  $('mu-item-edit').addEventListener('click', editItems);
   window.addEventListener('beforeunload', flushSave);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushSave();

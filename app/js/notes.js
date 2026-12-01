@@ -10,8 +10,10 @@ export const EMPTY_NOTE = {
   plan: '', // 序盤の方針
   watch: '', // 気をつけること
   skills: [], // 注意するスキル（'P','Q','W','E','R'）
-  runes: '',
-  items: '',
+  runes: '', // ルーンのメモ
+  items: '', // アイテムのメモ
+  runePage: null, // アイコンで組んだルーン（build.js の形）
+  itemBlocks: null, // アイコンで組んだアイテム（[{ title, items: [ID] }]）
   memo: '',
   updatedAt: 0,
   patch: '',
@@ -55,6 +57,8 @@ export function deleteNote(opp, mine) {
 // 何か書いてあるノートかどうか
 export function hasContent(n) {
   if (!n) return false;
+  if (n.runePage?.keystone || n.runePage?.primary) return true;
+  if (Array.isArray(n.itemBlocks) && n.itemBlocks.some((b) => b.items?.length)) return true;
   return !!(n.difficulty || n.skills?.length || ['next', 'plan', 'watch', 'runes', 'items', 'memo'].some((k) => (n[k] || '').trim()));
 }
 
@@ -89,6 +93,9 @@ export function importNotes(text) {
     clean.mine = typeof n.mine === 'string' ? n.mine : '';
     clean.skills = Array.isArray(n.skills) ? n.skills.filter((s) => ['P', 'Q', 'W', 'E', 'R'].includes(s)) : [];
     clean.difficulty = Math.max(0, Math.min(5, Number(n.difficulty) || 0));
+    clean.runePage = cleanRunePage(n.runePage);
+    clean.itemBlocks = cleanItemBlocks(n.itemBlocks);
+    for (const f of ['next', 'plan', 'watch', 'runes', 'items', 'memo', 'patch']) clean[f] = typeof clean[f] === 'string' ? clean[f] : '';
     const key = keyOf(clean.opp, clean.mine);
     if (!all[key]) {
       all[key] = clean;
@@ -100,4 +107,30 @@ export function importNotes(text) {
   }
   writeAll(all);
   return { added, updated };
+}
+
+// 読み込んだファイルの中身が、決まった形になっているか確かめる
+const toId = (v) => (Number.isInteger(Number(v)) && v !== null && v !== '' ? Number(v) : null);
+function cleanRunePage(p) {
+  if (!p || typeof p !== 'object') return null;
+  const arr = (a, len) => {
+    const out = (Array.isArray(a) ? a : []).slice(0, len).map(toId);
+    while (out.length < len) out.push(null);
+    return out;
+  };
+  return {
+    primary: toId(p.primary),
+    keystone: toId(p.keystone),
+    primaryRunes: arr(p.primaryRunes, 3),
+    secondary: toId(p.secondary),
+    secondaryRunes: (Array.isArray(p.secondaryRunes) ? p.secondaryRunes : []).map(toId).filter((x) => x != null).slice(0, 2),
+    shards: arr(p.shards, 3),
+  };
+}
+function cleanItemBlocks(b) {
+  if (!Array.isArray(b)) return null;
+  return b.slice(0, 12).map((x) => ({
+    title: typeof x?.title === 'string' ? x.title.slice(0, 40) : '枠',
+    items: (Array.isArray(x?.items) ? x.items : []).map(String).filter((id) => /^\d{1,7}$/.test(id)).slice(0, 30),
+  }));
 }

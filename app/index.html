@@ -221,6 +221,16 @@
                 <textarea id="mu-next" rows="2" class="big" placeholder="例：レベル2先行されたら下がる／Eの後は殴り合わない"></textarea>
               </label>
               <p class="common-next" id="mu-common-next" hidden><span class="muted">共通のメモ：</span><span id="mu-common-next-text"></span></p>
+              <div class="quick-build" id="mu-quick-build" hidden>
+                <div>
+                  <div class="label">ルーン</div>
+                  <div id="mu-quick-runes"></div>
+                </div>
+                <div>
+                  <div class="label">アイテム</div>
+                  <div id="mu-quick-items"></div>
+                </div>
+              </div>
               <div class="label">この相手との成績（取り込んだ試合から）</div>
               <div id="mu-record"></div>
             </div>
@@ -236,13 +246,21 @@
               <label>気をつけること
                 <textarea id="mu-watch" rows="3" placeholder="例：Qの後は離れる。6レベル以降は体力半分で戦わない"></textarea>
               </label>
-              <div class="row2">
-                <label>ルーン
-                  <input id="mu-runes" type="text" placeholder="例：征服者 / 不屈">
-                </label>
-                <label>アイテム
-                  <input id="mu-items" type="text" placeholder="例：ドラン盾スタート → 足は鋼">
-                </label>
+              <div class="build-box">
+                <div class="build-head">
+                  <span class="label">ルーン</span>
+                  <button type="button" class="small-btn" id="mu-rune-edit">ルーンを組む</button>
+                </div>
+                <div id="mu-rune-view"></div>
+                <input id="mu-runes" type="text" placeholder="ルーンのメモ（例：相手がAP寄りなら2つ目を変える）" aria-label="ルーンのメモ">
+              </div>
+              <div class="build-box">
+                <div class="build-head">
+                  <span class="label">アイテム</span>
+                  <button type="button" class="small-btn" id="mu-item-edit">アイテムを組む</button>
+                </div>
+                <div id="mu-item-view"></div>
+                <input id="mu-items" type="text" placeholder="アイテムのメモ（例：相手が回復を積んだら重傷を早めに）" aria-label="アイテムのメモ">
               </div>
               <label>自由メモ
                 <textarea id="mu-memo" rows="4"></textarea>

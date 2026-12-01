@@ -31,6 +31,9 @@ function tooltip() {
 // rows: [{ value, label, color }] … 値を太字で先に、名前をあとに
 export function showTip(evt, title, rows) {
   const t = tooltip();
+  // ダイアログ（ルーン・アイテムを組む画面）が開いているときは、その中に置かないと後ろに隠れる
+  const parent = document.querySelector('dialog[open]') || document.body;
+  if (t.parentNode !== parent) parent.appendChild(t);
   t.replaceChildren();
   if (title) {
     const h = document.createElement('div');
@@ -40,16 +43,18 @@ export function showTip(evt, title, rows) {
   }
   for (const r of rows) {
     const row = document.createElement('div');
-    row.className = 'tip-row';
+    row.className = r.wrap ? 'tip-row wrap' : 'tip-row';
     if (r.color) {
       const key = document.createElement('span');
       key.className = 'tip-key';
       key.style.background = r.color;
       row.appendChild(key);
     }
-    const v = document.createElement('strong');
-    v.textContent = r.value;
-    row.appendChild(v);
+    if (r.value) {
+      const v = document.createElement('strong');
+      v.textContent = r.value;
+      row.appendChild(v);
+    }
     if (r.label) {
       const l = document.createElement('span');
       l.className = 'tip-label';
