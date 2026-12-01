@@ -9,6 +9,7 @@ import { initAnalysis, setAnalysisData, renderAnalysis, LANES } from './analysis
 import { initMatchup, setMatchupData, showMatchupPage, openMatchup, flushMatchupSave } from './matchup.js';
 import { exportNotes, importNotes } from './notes.js';
 import { initMyChamp, setMyChampData, showMyChampPage, openMyChamp, flushMyChampSave } from './mychamp.js';
+import { openConsult } from './consult.js';
 
 const LANE_NAME = Object.fromEntries(LANES.map((l) => [l.key, l.name]));
 
@@ -183,6 +184,9 @@ $('file-notes').addEventListener('change', async (e) => {
     setMsg('backup-msg', err.message, 'err');
   }
 });
+
+// 分析画面の「Claudeに相談」
+$('btn-consult').addEventListener('click', openConsult);
 
 // マッチアップノートから、自分のチャンピオンのマイチャンプを開く
 document.addEventListener('open-mychamp', (e) => {

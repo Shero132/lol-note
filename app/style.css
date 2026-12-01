@@ -461,3 +461,16 @@ dialog.editor::backdrop { background: rgba(0, 0, 0, 0.6); }
 .item-sum-title { padding-top: 6px; }
 
 .app-version { margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Claudeに相談 ---------- */
+.consult-btn { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.cs-grid { display: grid; grid-template-columns: 300px 1fr; gap: 20px; margin-top: 8px; }
+@media (max-width: 800px) { .cs-grid { grid-template-columns: 1fr; } }
+.cs-left .segs { margin-bottom: 14px; }
+.cs-left label { margin-bottom: 12px; }
+.cs-sections { display: flex; flex-direction: column; gap: 4px; }
+.cs-check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 13px; cursor: pointer; }
+.cs-check input { width: auto; margin: 0; accent-color: var(--accent); }
+.cs-preview-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cs-text { height: 460px; font-family: Consolas, "Yu Gothic UI", monospace; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow: auto; resize: vertical; }
+#cs-msg { margin: 0; }

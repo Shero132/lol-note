@@ -609,3 +609,18 @@ export function initAnalysis() {
     }, 200);
   });
 }
+
+// ---------- 「Claudeに相談」用 ----------
+// いま分析画面で絞り込んでいる試合と、その説明（相談の文章を作るのに使う）
+export function getConsultContext() {
+  const queueName = { all: 'すべての試合', ranked: 'ランク（ソロ＋フレックス）' }[filter.queue] ?? QUEUE_GROUPS[filter.queue]?.name;
+  return {
+    games: filtered(),
+    lane: filter.lane,
+    laneName: filter.lane === 'ALL' ? '全レーン' : LANE_NAME[filter.lane],
+    champ: filter.champ,
+    queueName,
+    last: filter.last,
+  };
+}
+export { meOf, oppOf, diffAt, deathCause, CAUSES, groupStats, DURATION_BUCKETS, TIME_BUCKETS, LANE_NAME };
